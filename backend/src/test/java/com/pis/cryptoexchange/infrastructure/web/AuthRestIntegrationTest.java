@@ -26,7 +26,7 @@ import com.pis.cryptoexchange.api.model.UserRest;
 import jakarta.servlet.http.Cookie;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest
+@SpringBootTest(properties = "binance.enabled=false")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @ExtendWith(SoftAssertionsExtension.class)

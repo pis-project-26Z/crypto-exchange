@@ -9,3 +9,15 @@ server:
       cookie:
         http-only: true
         same-site: lax
+
+binance:
+  enabled: true
+  stream-url: wss://data-stream.binance.vision/stream
+  symbols:
+    - BTCUSDT
+    - ETHUSDT
+    - SOLUSDT
+
+logging:
+  level:
+    com.pis.cryptoexchange.domain.price: debug

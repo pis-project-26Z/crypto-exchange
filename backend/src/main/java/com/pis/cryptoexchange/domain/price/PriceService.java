@@ -1,0 +1,29 @@
+package com.pis.cryptoexchange.domain.price;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Service;
+
+import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
+
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+class PriceService implements PriceUseCase {
+
+	private final Map<String, Price> currentPrices = new ConcurrentHashMap<>();
+
+	@Override
+	public void update(final Price price) {
+		currentPrices.put(price.symbol(), price);
+		log.debug("{} price={}", price.symbol(), price.price().stripTrailingZeros().toPlainString());
+	}
+
+	@Override
+	public Optional<Price> findCurrent(final String symbol) {
+		return Optional.ofNullable(currentPrices.get(symbol));
+	}
+}
