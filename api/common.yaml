@@ -1,0 +1,46 @@
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: |
+        Session cookie, created by `POST /auth/login` and removed
+        by `POST /auth/logout`.
+
+        CSRF protection: every `POST`, `PUT`, `PATCH` and `DELETE` request, including register,
+        login and logout, must carry the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN`
+        cookie. A missing or wrong token gives `403`. The cookie is set on any response that does
+        not have it yet (e.g. `GET /auth/me`, also when it returns `401`), so a client without the
+        cookie first makes a `GET`. Login sets a new token and logout removes it, so the client
+        reads the cookie again after both.
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          maxLength: 64
+          description: Machine-readable error code.
+          example: VALIDATION_FAILED
+        message:
+          type: string
+          maxLength: 1000
+          description: Human-readable description, not meant to be parsed.
+          example: Request validation failed.
+
+  responses:
+    BadRequestError:
+      description: The request is malformed or fails validation (`VALIDATION_FAILED`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    UnauthorizedError:
+      description: No valid session. The response has no body.
+
+    CsrfError:
+      description: Missing or wrong CSRF token. The response has no body.
