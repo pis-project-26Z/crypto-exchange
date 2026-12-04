@@ -1,0 +1,67 @@
+openapi: 3.0.3
+
+info:
+  title: Prices
+  version: 0.1.0
+  description: Live cryptocurrency prices from Binance.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Prices
+    description: Live prices.
+
+paths:
+  /prices/stream:
+    get:
+      tags: [Prices]
+      operationId: streamPrices
+      summary: Stream live prices
+      description: |
+        Server-Sent Events stream. Right after connecting and then every 500 ms it sends one `price`
+        event per currency, with the latest price as a `Price` object in JSON. Every currency is sent
+        each time, also when its price did not change, so charts get evenly spaced points.
+        Currencies without any price yet are skipped.
+
+        The stream ends after an hour; the browser's `EventSource` reconnects on its own.
+      responses:
+        '200':
+          $ref: '#/components/responses/PriceStreamResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+components:
+  responses:
+    PriceStreamResponse:
+      description: Stream of `price` events.
+      content:
+        text/event-stream:
+          schema:
+            $ref: '#/components/schemas/PriceStream'
+
+  schemas:
+    PriceStream:
+      type: string
+      description: Server-Sent Events stream; each event's data is a `Price`.
+
+    Price:
+      type: object
+      required: [symbol, price, time]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        price:
+          type: number
+          example: 60123.45
+        time:
+          type: string
+          format: date-time
+          description: Time of the trade that set this price.
+          example: '2026-12-03T12:00:00.100Z'

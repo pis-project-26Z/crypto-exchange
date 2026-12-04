@@ -1,5 +1,7 @@
 package com.pis.cryptoexchange.domain.price;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,5 +27,12 @@ class PriceService implements PriceUseCase {
 	@Override
 	public Optional<Price> findCurrent(final String symbol) {
 		return Optional.ofNullable(currentPrices.get(symbol));
+	}
+
+	@Override
+	public List<Price> findAllCurrent() {
+		return currentPrices.values().stream()
+				.sorted(Comparator.comparing(Price::symbol))
+				.toList();
 	}
 }

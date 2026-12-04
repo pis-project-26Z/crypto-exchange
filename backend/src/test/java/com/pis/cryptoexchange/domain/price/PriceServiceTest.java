@@ -53,4 +53,21 @@ class PriceServiceTest {
 		// then
 		softly.assertThat(result).isEmpty();
 	}
+
+	@Test
+	void testFindAllCurrent_whenSeveralSymbols_shouldReturnLatestPriceOfEachSortedBySymbol(final SoftAssertions softly) {
+		// given
+		final var sol = new Price("SOLUSDT", new BigDecimal("70.10"), Instant.parse("2026-12-03T12:00:00Z"));
+		final var btc = new Price("BTCUSDT", new BigDecimal("60000.00"), Instant.parse("2026-12-03T12:00:00Z"));
+		final var newerBtc = new Price("BTCUSDT", new BigDecimal("60001.00"), Instant.parse("2026-12-03T12:00:01Z"));
+		priceService.update(sol);
+		priceService.update(btc);
+		priceService.update(newerBtc);
+
+		// when
+		final var result = priceService.findAllCurrent();
+
+		// then
+		softly.assertThat(result).containsExactly(newerBtc, sol);
+	}
 }

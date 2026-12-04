@@ -17,4 +17,5 @@ org.springframework:spring-context:7.1.0=compileClasspath,runtimeClasspath,testC
 org.springframework:spring-core:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework:spring-expression:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 org.springframework:spring-web:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+org.springframework:spring-webmvc:7.1.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 empty=annotationProcessor,openApiGeneratorExtra,testAnnotationProcessor

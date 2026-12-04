@@ -1,4 +1,4 @@
-package com.pis.cryptoexchange.infrastructure.web;
+package com.pis.cryptoexchange.infrastructure.web.auth;
 
 import java.util.Arrays;
 import java.util.Objects;

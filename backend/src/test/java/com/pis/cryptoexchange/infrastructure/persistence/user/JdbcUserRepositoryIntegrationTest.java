@@ -1,4 +1,4 @@
-package com.pis.cryptoexchange.infrastructure.persistence;
+package com.pis.cryptoexchange.infrastructure.persistence.user;
 
 import java.util.UUID;
 

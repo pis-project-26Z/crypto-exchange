@@ -1,4 +1,4 @@
-package com.pis.cryptoexchange.infrastructure.client.binance;
+package com.pis.cryptoexchange.infrastructure.client.price;
 
 import java.net.URI;
 import java.util.Locale;

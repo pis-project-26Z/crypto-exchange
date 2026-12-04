@@ -82,6 +82,10 @@ dependencies {
 	errorprone("com.uber.nullaway:nullaway:0.14.4")
 }
 
+tasks.bootRun {
+	systemProperty("spring.profiles.active", "dev")
+}
+
 tasks.withType<Test> {
 	useJUnitPlatform()
 }

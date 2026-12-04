@@ -1,4 +1,4 @@
-package com.pis.cryptoexchange.infrastructure.security;
+package com.pis.cryptoexchange.infrastructure.security.user;
 
 import java.util.List;
 

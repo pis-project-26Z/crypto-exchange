@@ -1,4 +1,4 @@
-package com.pis.cryptoexchange.infrastructure.web;
+package com.pis.cryptoexchange.infrastructure.web.error;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;

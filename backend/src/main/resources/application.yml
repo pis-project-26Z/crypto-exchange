@@ -17,7 +17,3 @@ binance:
     - BTCUSDT
     - ETHUSDT
     - SOLUSDT
-
-logging:
-  level:
-    com.pis.cryptoexchange.domain.price: debug
