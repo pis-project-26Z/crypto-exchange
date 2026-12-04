@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { displayName, formatPrice } from './format'
 import { LineChart } from './LineChart'
 import type { PricePoint } from './usePriceStream'
@@ -5,9 +6,10 @@ import type { PricePoint } from './usePriceStream'
 type Props = {
   symbol: string
   points: PricePoint[]
+  children?: ReactNode
 }
 
-export function PriceCard({ symbol, points }: Props) {
+export function PriceCard({ symbol, points, children }: Props) {
   const name = displayName(symbol)
   const latest = points.at(-1)
   return (
@@ -17,6 +19,7 @@ export function PriceCard({ symbol, points }: Props) {
         <span className="price">{latest ? formatPrice(latest.price) : '–'}</span>
       </div>
       <LineChart points={points} label={name} />
+      {children}
     </section>
   )
 }

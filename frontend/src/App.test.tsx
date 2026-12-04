@@ -4,9 +4,25 @@ import { fetchCurrentUser, logout } from './api/auth'
 import App from './App'
 import { FakeEventSource } from './test/FakeEventSource'
 
-vi.mock('./api/auth', () => ({ fetchCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn() }))
+vi.mock('./api/auth', () => ({ fetchCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), register: vi.fn() }))
+vi.mock('./api/portfolio', () => ({
+  fetchPortfolio: vi.fn().mockResolvedValue({ cash: 90000, holdings: [{ symbol: 'BTCUSDT', quantity: 0.1, averagePrice: 60000 }] }),
+  fetchTrades: vi.fn().mockResolvedValue([]),
+  createTrade: vi.fn(),
+  TradeError: class extends Error {},
+}))
+
+function emitPrices(stream: FakeEventSource) {
+  act(() => {
+    stream.onopen?.()
+    stream.emit('price', { symbol: 'BTCUSDT', price: 61000, time: '2026-12-04T12:00:00Z' })
+    stream.emit('price', { symbol: 'ETHUSDT', price: 1650, time: '2026-12-04T12:00:00Z' })
+    stream.emit('price', { symbol: 'BTCUSDT', price: 62000, time: '2026-12-04T12:00:00.500Z' })
+  })
+}
 
 beforeEach(() => {
+  window.location.hash = ''
   FakeEventSource.instances = []
   vi.stubGlobal('EventSource', FakeEventSource)
 })
@@ -17,30 +33,48 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('shows the login form without a session', async () => {
+  it('shows the login form without a session and switches to registration', async () => {
     vi.mocked(fetchCurrentUser).mockResolvedValue(null)
-
     render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
 
-    expect(await screen.findByRole('heading', { name: 'Zaloguj się' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Create one' }))
+
+    expect(screen.getByRole('heading', { name: 'Create account' })).toBeTruthy()
   })
 
-  it('shows live price charts for a logged-in user', async () => {
+  it('shows one tab per currency and the first market by default', async () => {
     vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
     render(<App />)
-    expect(await screen.findByText('dev@example.com')).toBeTruthy()
+    await screen.findByText('dev@example.com')
 
-    const stream = FakeEventSource.instances[0]
-    act(() => {
-      stream.onopen?.()
-      stream.emit('price', { symbol: 'BTCUSDT', price: 60123.45, time: '2026-12-03T12:00:00Z' })
-      stream.emit('price', { symbol: 'BTCUSDT', price: 60130.1, time: '2026-12-03T12:00:00.500Z' })
-    })
+    emitPrices(FakeEventSource.instances[0])
 
-    expect(stream.url).toBe('/api/prices/stream')
-    expect(screen.getByText('Notowania na żywo')).toBeTruthy()
+    expect(screen.getByText('Live prices')).toBeTruthy()
+    const tabs = screen.getAllByRole('button').filter((button) => button.className === 'tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['BTC', 'ETH'])
     expect(screen.getByRole('heading', { name: 'Bitcoin (BTC)' })).toBeTruthy()
-    expect(screen.getByRole('img', { name: /Bitcoin \(BTC\)/ })).toBeTruthy()
+    expect(screen.getByText(/You hold 0.1 BTC/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'ETH' }))
+
+    expect(screen.getByRole('heading', { name: 'Ethereum (ETH)' })).toBeTruthy()
+    expect(window.location.hash).toBe('#/market/ETHUSDT')
+  })
+
+  it('shows the total value on the account button and opens the portfolio from it', async () => {
+    vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
+    render(<App />)
+    const account = await screen.findByRole('button', { name: /dev@example.com/ })
+    emitPrices(FakeEventSource.instances[0])
+
+    expect(account.textContent).toContain('$96,200.00')
+
+    fireEvent.click(account)
+
+    expect(screen.getByRole('region', { name: 'Portfolio' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Trade history' })).toBeTruthy()
+    expect(window.location.hash).toBe('#/portfolio')
   })
 
   it('goes back to the login form after logging out', async () => {
@@ -48,9 +82,9 @@ describe('App', () => {
     vi.mocked(logout).mockResolvedValue()
     render(<App />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Wyloguj' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
 
-    expect(await screen.findByRole('heading', { name: 'Zaloguj się' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
     expect(FakeEventSource.instances[0].closed).toBe(true)
   })
 })

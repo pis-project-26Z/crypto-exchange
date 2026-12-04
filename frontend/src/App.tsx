@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react'
 import { fetchCurrentUser, logout, type User } from './api/auth'
 import { Dashboard } from './Dashboard'
 import { LoginPage } from './LoginPage'
+import { RegisterPage } from './RegisterPage'
 
-type State = { status: 'loading' } | { status: 'anonymous' } | { status: 'loggedIn'; user: User }
+type State =
+  | { status: 'loading' }
+  | { status: 'anonymous'; page: 'login' | 'register' }
+  | { status: 'loggedIn'; user: User }
 
 function toState(user: User | null): State {
-  return user ? { status: 'loggedIn', user } : { status: 'anonymous' }
+  return user ? { status: 'loggedIn', user } : { status: 'anonymous', page: 'login' }
 }
 
 function App() {
@@ -16,7 +20,7 @@ function App() {
     let active = true
     fetchCurrentUser()
       .then((user) => active && setState(toState(user)))
-      .catch(() => active && setState({ status: 'anonymous' }))
+      .catch(() => active && setState({ status: 'anonymous', page: 'login' }))
     return () => {
       active = false
     }
@@ -28,14 +32,18 @@ function App() {
 
   const onLogout = async () => {
     await logout()
-    setState({ status: 'anonymous' })
+    setState({ status: 'anonymous', page: 'login' })
   }
 
   if (state.status === 'loading') {
-    return <p className="page muted">Ładowanie…</p>
+    return <p className="page muted">Loading…</p>
   }
   if (state.status === 'anonymous') {
-    return <LoginPage onLoggedIn={onLoggedIn} />
+    return state.page === 'login' ? (
+      <LoginPage onLoggedIn={onLoggedIn} onShowRegister={() => setState({ status: 'anonymous', page: 'register' })} />
+    ) : (
+      <RegisterPage onLoggedIn={onLoggedIn} onShowLogin={() => setState({ status: 'anonymous', page: 'login' })} />
+    )
   }
   return <Dashboard user={state.user} onLogout={onLogout} />
 }

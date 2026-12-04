@@ -5,6 +5,15 @@ export type User = {
   email: string
 }
 
+export class RegistrationError extends Error {
+  readonly code: string
+
+  constructor(code: string) {
+    super(`Registration failed: ${code}`)
+    this.code = code
+  }
+}
+
 export async function fetchCurrentUser(): Promise<User | null> {
   const response = await fetch('/api/auth/me')
   if (response.status === 401) {
@@ -14,6 +23,18 @@ export async function fetchCurrentUser(): Promise<User | null> {
     throw new Error(`Unexpected response ${response.status} from /api/auth/me`)
   }
   return response.json()
+}
+
+export async function register(email: string, password: string): Promise<User> {
+  const response = await postWithCsrf('/api/auth/register', {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (response.ok) {
+    return response.json()
+  }
+  const error = await response.json().catch(() => null)
+  throw new RegistrationError(error?.code ?? 'UNKNOWN')
 }
 
 export async function login(email: string, password: string): Promise<boolean> {

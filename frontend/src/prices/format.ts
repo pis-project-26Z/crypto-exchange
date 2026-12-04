@@ -4,13 +4,16 @@ const NAMES: Record<string, string> = {
   SOLUSDT: 'Solana',
 }
 
-export function displayName(symbol: string): string {
-  const base = symbol.replace(/USDT$/, '')
-  const name = NAMES[symbol]
-  return name ? `${name} (${base})` : base
+export function baseAsset(symbol: string): string {
+  return symbol.replace(/USDT$/, '')
 }
 
-const priceFormat = new Intl.NumberFormat('pl-PL', {
+export function displayName(symbol: string): string {
+  const name = NAMES[symbol]
+  return name ? `${name} (${baseAsset(symbol)})` : baseAsset(symbol)
+}
+
+const priceFormat = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   minimumFractionDigits: 2,
@@ -21,7 +24,13 @@ export function formatPrice(price: number): string {
   return priceFormat.format(price)
 }
 
-const timeFormat = new Intl.DateTimeFormat('pl-PL', {
+const percentFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+export function formatPercent(percent: number): string {
+  return `${percentFormat.format(percent)}%`
+}
+
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -29,4 +38,10 @@ const timeFormat = new Intl.DateTimeFormat('pl-PL', {
 
 export function formatTime(time: number): string {
   return timeFormat.format(time)
+}
+
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'medium' })
+
+export function formatDateTime(time: string): string {
+  return dateTimeFormat.format(new Date(time))
 }

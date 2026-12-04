@@ -54,7 +54,7 @@ export function LineChart({ points, label }: Props) {
   if (points.length < 2) {
     return (
       <div className="empty" ref={containerRef}>
-        Czekam na notowania…
+        Waiting for prices…
       </div>
     )
   }
@@ -92,7 +92,7 @@ export function LineChart({ points, label }: Props) {
 
   return (
     <div className="chart" ref={containerRef}>
-      <svg width={width} height={HEIGHT} role="img" aria-label={`${label}: wykres ceny z ostatnich minut`}>
+      <svg width={width} height={HEIGHT} role="img" aria-label={`${label} price over the last minutes`}>
         {yTicks.map((tick) => (
           <g key={tick}>
             <line className="grid" x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />

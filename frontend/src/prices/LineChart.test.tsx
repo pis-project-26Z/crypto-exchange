@@ -12,7 +12,7 @@ describe('LineChart', () => {
   it('waits for at least two points before drawing', () => {
     render(<LineChart points={[points[0]]} label="Bitcoin (BTC)" />)
 
-    expect(screen.getByText('Czekam na notowania…')).toBeTruthy()
+    expect(screen.getByText('Waiting for prices…')).toBeTruthy()
   })
 
   it('draws a line through all points', () => {
@@ -27,7 +27,7 @@ describe('LineChart', () => {
     const hitArea = screen.getByTestId('chart-hit-area')
 
     fireEvent.pointerMove(hitArea, { clientX: 10_000 })
-    expect(container.querySelector('.tooltip')?.textContent).toMatch(/101,00/)
+    expect(container.querySelector('.tooltip')?.textContent).toMatch(/\$101\.00/)
 
     fireEvent.pointerLeave(hitArea)
     expect(container.querySelector('.tooltip')).toBeNull()
