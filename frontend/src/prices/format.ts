@@ -45,3 +45,14 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', t
 export function formatDateTime(time: string): string {
   return dateTimeFormat.format(new Date(time))
 }
+
+const shortDateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+export function formatShortDateTime(time: number): string {
+  return shortDateTimeFormat.format(time)
+}

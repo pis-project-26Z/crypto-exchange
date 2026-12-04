@@ -13,8 +13,8 @@ type PriceEvent = {
   time: string
 }
 
-// 10 minutes of points at one point every 500 ms
-export const MAX_POINTS = 1200
+// 15 minutes of points at one point every 500 ms; older ones come from the history
+export const MAX_POINTS = 1800
 
 export function usePriceStream(): { series: PriceSeries; connected: boolean } {
   const [series, setSeries] = useState<PriceSeries>({})

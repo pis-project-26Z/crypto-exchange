@@ -67,7 +67,13 @@ export function Dashboard({ user, onLogout }: Props) {
           <TradeHistory trades={trades} />
         </div>
       ) : selectedSymbol && series[selectedSymbol] ? (
-        <MarketView symbol={selectedSymbol} points={series[selectedSymbol]} portfolio={portfolio} onTraded={reload} />
+        <MarketView
+          key={selectedSymbol}
+          symbol={selectedSymbol}
+          livePoints={series[selectedSymbol]}
+          portfolio={portfolio}
+          onTraded={reload}
+        />
       ) : (
         <p className="muted">Waiting for the first prices…</p>
       )}

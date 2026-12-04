@@ -9,6 +9,7 @@ const Y_TICKS = 4
 type Props = {
   points: PricePoint[]
   label: string
+  formatX?: (time: number) => string
 }
 
 function niceStep(range: number, count: number): number {
@@ -36,10 +37,11 @@ function nearestIndex(points: PricePoint[], time: number): number {
   return low
 }
 
-export function LineChart({ points, label }: Props) {
+export function LineChart({ points, label, formatX = formatTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
-  const [hovered, setHovered] = useState<number | null>(null)
+  // The hovered time, not the point index, so the tooltip stays on its point while new points arrive
+  const [hoveredTime, setHoveredTime] = useState<number | null>(null)
 
   useLayoutEffect(() => {
     const container = containerRef.current
@@ -85,14 +87,14 @@ export function LineChart({ points, label }: Props) {
   const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
     const time = firstTime + ((event.clientX - bounds.left) / Math.max(bounds.width, 1)) * (lastTime - firstTime)
-    setHovered(nearestIndex(points, time))
+    setHoveredTime(time)
   }
 
-  const hoveredPoint = hovered === null ? null : points[Math.min(hovered, points.length - 1)]
+  const hoveredPoint = hoveredTime === null ? null : points[nearestIndex(points, hoveredTime)]
 
   return (
     <div className="chart" ref={containerRef}>
-      <svg width={width} height={HEIGHT} role="img" aria-label={`${label} price over the last minutes`}>
+      <svg width={width} height={HEIGHT} role="img" aria-label={`${label} price chart`}>
         {yTicks.map((tick) => (
           <g key={tick}>
             <line className="grid" x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />
@@ -109,7 +111,7 @@ export function LineChart({ points, label }: Props) {
             y={HEIGHT - 6}
             textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
           >
-            {formatTime(tick)}
+            {formatX(tick)}
           </text>
         ))}
         <path className="line" d={path} />
@@ -132,7 +134,7 @@ export function LineChart({ points, label }: Props) {
           height={plotHeight}
           fill="transparent"
           onPointerMove={onPointerMove}
-          onPointerLeave={() => setHovered(null)}
+          onPointerLeave={() => setHoveredTime(null)}
           data-testid="chart-hit-area"
         />
       </svg>
@@ -143,7 +145,7 @@ export function LineChart({ points, label }: Props) {
             left: Math.min(Math.max(x(hoveredPoint.time) - 70, 0), Math.max(width - 160, 0)),
           }}
         >
-          {formatTime(hoveredPoint.time)} · {formatPrice(hoveredPoint.price)}
+          {formatX(hoveredPoint.time)} · {formatPrice(hoveredPoint.price)}
         </div>
       )}
     </div>

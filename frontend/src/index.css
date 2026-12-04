@@ -233,6 +233,15 @@ button.link {
   margin: 0;
 }
 
+.card-header .segmented {
+  margin-right: auto;
+}
+
+.card-header .segmented button {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
 .price {
   font-family: var(--mono);
   font-size: 26px;

@@ -5,6 +5,7 @@ import App from './App'
 import { FakeEventSource } from './test/FakeEventSource'
 
 vi.mock('./api/auth', () => ({ fetchCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), register: vi.fn() }))
+vi.mock('./api/prices', () => ({ fetchHistory: vi.fn().mockResolvedValue([]) }))
 vi.mock('./api/portfolio', () => ({
   fetchPortfolio: vi.fn().mockResolvedValue({ cash: 90000, holdings: [{ symbol: 'BTCUSDT', quantity: 0.1, averagePrice: 60000 }] }),
   fetchTrades: vi.fn().mockResolvedValue([]),
