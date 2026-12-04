@@ -21,7 +21,7 @@ class BinancePriceMapperTest {
 	@Test
 	void testToPrice_whenAggTradeFromCombinedStream_shouldMapSymbolPriceAndTradeTime(final SoftAssertions softly) {
 		// given
-		final var json = """
+		final var message = jsonMapper.readValue("""
 				{
 				  "stream": "btcusdt@aggTrade",
 				  "data": {
@@ -30,8 +30,8 @@ class BinancePriceMapperTest {
 				    "T": 1764792000100, "m": true, "M": true
 				  }
 				}
-				""";
-		final var trade = Objects.requireNonNull(jsonMapper.readValue(json, BinanceStreamMessage.class).data());
+				""", BinanceStreamMessage.class);
+		final var trade = jsonMapper.treeToValue(Objects.requireNonNull(message.data()), BinanceStreamMessage.AggTrade.class);
 
 		// when
 		final var price = mapper.toPrice(trade);
@@ -43,16 +43,46 @@ class BinancePriceMapperTest {
 	}
 
 	@Test
-	void testReadValue_whenMessageIsNotATrade_shouldHaveNoTradeData(final SoftAssertions softly) {
+	void testToCandle_whenKlineFromCombinedStream_shouldMapOpenTimeAndPrices(final SoftAssertions softly) {
 		// given
-		final var json = """
-				{"e": "serverShutdown", "E": 1764792000123}
-				""";
+		final var message = jsonMapper.readValue("""
+				{
+				  "stream": "btcusdt@kline_1m",
+				  "data": {
+				    "e": "kline", "E": 1796385660001, "s": "BTCUSDT",
+				    "k": {
+				      "t": 1796385600000, "T": 1796385659999, "s": "BTCUSDT", "i": "1m", "f": 100, "L": 200,
+				      "o": "60100.50", "c": "60123.45", "h": "60250.00", "l": "60010.25", "v": "12.345",
+				      "n": 100, "x": true, "q": "742000.1", "V": "6.1", "Q": "366000.2", "B": "0"
+				    }
+				  }
+				}
+				""", BinanceStreamMessage.class);
+		final var kline = jsonMapper.treeToValue(Objects.requireNonNull(message.data()), BinanceStreamMessage.KlineEvent.class).kline();
 
 		// when
-		final var message = jsonMapper.readValue(json, BinanceStreamMessage.class);
+		final var candle = mapper.toCandle(kline);
 
 		// then
+		softly.assertThat(kline.closed()).isTrue();
+		softly.assertThat(candle.symbol()).isEqualTo("BTCUSDT");
+		softly.assertThat(candle.openTime()).isEqualTo(Instant.parse("2026-12-04T12:00:00Z"));
+		softly.assertThat(candle.open()).isEqualByComparingTo("60100.50");
+		softly.assertThat(candle.high()).isEqualByComparingTo("60250");
+		softly.assertThat(candle.low()).isEqualByComparingTo("60010.25");
+		softly.assertThat(candle.close()).isEqualByComparingTo("60123.45");
+		softly.assertThat(candle.volume()).isEqualByComparingTo("12.345");
+	}
+
+	@Test
+	void testReadValue_whenMessageHasNoStream_shouldHaveNoData(final SoftAssertions softly) {
+		// when
+		final var message = jsonMapper.readValue("""
+				{"e": "serverShutdown", "E": 1764792000123}
+				""", BinanceStreamMessage.class);
+
+		// then
+		softly.assertThat(message.stream()).isNull();
 		softly.assertThat(message.data()).isNull();
 	}
 }

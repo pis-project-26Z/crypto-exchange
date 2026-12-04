@@ -13,6 +13,7 @@ server:
 binance:
   enabled: true
   stream-url: wss://data-stream.binance.vision/stream
+  rest-url: https://data-api.binance.vision
   symbols:
     - BTCUSDT
     - ETHUSDT
@@ -25,3 +26,6 @@ trading:
     BTCUSDT: 0.00001
     ETHUSDT: 0.0001
     SOLUSDT: 0.001
+
+price-history:
+  backfill-period: 7d

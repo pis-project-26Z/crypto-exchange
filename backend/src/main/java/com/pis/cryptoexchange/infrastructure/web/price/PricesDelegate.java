@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,7 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.pis.cryptoexchange.api.PricesApiDelegate;
+import com.pis.cryptoexchange.api.model.CandleListRest;
+import com.pis.cryptoexchange.api.model.HistoryRangeRest;
 import com.pis.cryptoexchange.api.model.PriceRest;
+import com.pis.cryptoexchange.domain.price.HistoryRange;
+import com.pis.cryptoexchange.interfaces.ingoing.price.CandleUseCase;
 import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +32,7 @@ class PricesDelegate implements PricesApiDelegate {
 	private static final String PRICE_EVENT = "price";
 
 	private final PriceUseCase priceUseCase;
+	private final CandleUseCase candleUseCase;
 	private final PriceRestMapper priceRestMapper;
 	private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
@@ -39,6 +45,12 @@ class PricesDelegate implements PricesApiDelegate {
 		emitters.add(emitter);
 		send(emitter, currentPrices());
 		return ResponseEntity.ok(emitter);
+	}
+
+	@Override
+	public ResponseEntity<CandleListRest> getPriceHistory(final String symbol, final @Nullable HistoryRangeRest range) {
+		final var historyRange = range == null ? HistoryRange.HOUR : priceRestMapper.toDomain(range);
+		return ResponseEntity.ok(priceRestMapper.toRest(candleUseCase.findHistory(symbol, historyRange)));
 	}
 
 	@Scheduled(fixedRate = 500)

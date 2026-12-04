@@ -6,5 +6,5 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("binance")
-record BinanceProperties(boolean enabled, URI streamUrl, List<String> symbols) {
+record BinanceProperties(boolean enabled, URI streamUrl, URI restUrl, List<String> symbols) {
 }
