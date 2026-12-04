@@ -23,6 +23,6 @@ describe('TradeHistory', () => {
   it('says when there are no trades', () => {
     render(<TradeHistory trades={[]} />)
 
-    expect(screen.getByText('No trades yet.')).toBeTruthy()
+    expect(screen.getByText(/No trades yet/)).toBeTruthy()
   })
 })

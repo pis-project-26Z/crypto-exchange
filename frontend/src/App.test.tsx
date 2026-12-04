@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchCurrentUser, logout } from './api/auth'
 import App from './App'
@@ -13,7 +13,10 @@ vi.mock('./api/portfolio', () => ({
   TradeError: class extends Error {},
 }))
 
-function emitPrices(stream: FakeEventSource) {
+// React may show the page before it runs the effect that opens the stream, so wait for the stream first
+async function emitPrices() {
+  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
+  const stream = FakeEventSource.instances[0]
   act(() => {
     stream.onopen?.()
     stream.emit('price', { symbol: 'BTCUSDT', price: 61000, time: '2026-12-04T12:00:00Z' })
@@ -49,17 +52,18 @@ describe('App', () => {
     render(<App />)
     await screen.findByText('dev@example.com')
 
-    emitPrices(FakeEventSource.instances[0])
+    await emitPrices()
 
-    expect(screen.getByText('Live prices')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Live prices' })).toBeTruthy()
     const tabs = screen.getAllByRole('button').filter((button) => button.className === 'tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['BTC', 'ETH'])
-    expect(screen.getByRole('heading', { name: 'Bitcoin (BTC)' })).toBeTruthy()
+    expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['BTC', 'ETH'])
+    expect(tabs[0].textContent).toContain('$62,000.00')
+    expect(screen.getByRole('region', { name: 'Bitcoin (BTC)' })).toBeTruthy()
     expect(screen.getByText(/You hold 0.1 BTC/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'ETH' }))
 
-    expect(screen.getByRole('heading', { name: 'Ethereum (ETH)' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Ethereum (ETH)' })).toBeTruthy()
     expect(window.location.hash).toBe('#/market/ETHUSDT')
   })
 
@@ -67,13 +71,13 @@ describe('App', () => {
     vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
     render(<App />)
     const account = await screen.findByRole('button', { name: /dev@example.com/ })
-    emitPrices(FakeEventSource.instances[0])
+    await emitPrices()
 
     expect(account.textContent).toContain('$96,200.00')
 
     fireEvent.click(account)
 
-    expect(screen.getByRole('region', { name: 'Portfolio' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Portfolio value' }).textContent).toContain('$96,200.00')
     expect(screen.getByRole('heading', { name: 'Trade history' })).toBeTruthy()
     expect(window.location.hash).toBe('#/portfolio')
   })

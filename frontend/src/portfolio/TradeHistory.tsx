@@ -1,12 +1,13 @@
 import type { Trade } from '../api/portfolio'
 import { displayName, formatDateTime, formatPrice } from '../prices/format'
+import { Change } from './Change'
 
 export function TradeHistory({ trades }: { trades: Trade[] }) {
   return (
-    <section className="card" aria-label="Trade history">
-      <h2>Trade history</h2>
+    <section aria-label="Trade history">
+      <h2 className="section-title">Trade history</h2>
       {trades.length === 0 ? (
-        <p className="muted">No trades yet.</p>
+        <p className="muted">No trades yet. Your buys and sells will show up here.</p>
       ) : (
         <table>
           <thead>
@@ -14,11 +15,11 @@ export function TradeHistory({ trades }: { trades: Trade[] }) {
               <th>Time</th>
               <th>Side</th>
               <th>Currency</th>
-              <th>Quantity</th>
-              <th>Price</th>
-              <th>Value</th>
-              <th>Fee</th>
-              <th>Realized profit</th>
+              <th className="number">Quantity</th>
+              <th className="number">Price</th>
+              <th className="number">Value</th>
+              <th className="number">Fee</th>
+              <th className="number">Realized profit</th>
             </tr>
           </thead>
           <tbody>
@@ -31,7 +32,9 @@ export function TradeHistory({ trades }: { trades: Trade[] }) {
                 <td className="number">{formatPrice(trade.price)}</td>
                 <td className="number">{formatPrice(trade.value)}</td>
                 <td className="number">{formatPrice(trade.fee)}</td>
-                <td className="number">{trade.realizedProfit === null ? '–' : formatPrice(trade.realizedProfit)}</td>
+                <td className="number">
+                  {trade.realizedProfit === null ? '–' : <Change value={trade.realizedProfit} />}
+                </td>
               </tr>
             ))}
           </tbody>

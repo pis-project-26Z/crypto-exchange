@@ -12,39 +12,20 @@ export function PortfolioSummary({ portfolio, prices }: Props) {
   const valuation = valuePortfolio(portfolio, prices)
 
   return (
-    <section className="card" aria-label="Portfolio">
-      <div className="stats">
-        <div>
-          <span className="muted">Cash</span>
-          <strong>{formatPrice(portfolio.cash)}</strong>
-        </div>
-        <div>
-          <span className="muted">Crypto</span>
-          <strong>{formatPrice(valuation.holdingsValue)}</strong>
-        </div>
-        <div>
-          <span className="muted">Total</span>
-          <strong>{formatPrice(valuation.totalValue)}</strong>
-        </div>
-        <div>
-          <span className="muted">Unrealized profit</span>
-          <strong>
-            <Change value={valuation.unrealizedProfit} />
-          </strong>
-        </div>
-      </div>
+    <section aria-label="Holdings">
+      <h2 className="section-title">Holdings</h2>
       {valuation.holdings.length === 0 ? (
-        <p className="muted">You do not hold any crypto yet.</p>
+        <p className="muted">You do not hold any crypto yet. Pick a currency at the top to buy some.</p>
       ) : (
         <table>
           <thead>
             <tr>
               <th>Currency</th>
-              <th>Quantity</th>
-              <th>Avg. buy price</th>
-              <th>Price</th>
-              <th>Value</th>
-              <th>Profit / loss</th>
+              <th className="number">Quantity</th>
+              <th className="number">Avg. buy price</th>
+              <th className="number">Price</th>
+              <th className="number">Value</th>
+              <th className="number">Profit / loss</th>
             </tr>
           </thead>
           <tbody>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { login, register, RegistrationError } from './api/auth'
+import { AuthLayout } from './AuthLayout'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -40,39 +41,44 @@ export function RegisterPage({ onLoggedIn, onShowLogin }: Props) {
   }
 
   return (
-    <form className="login" onSubmit={onSubmit}>
-      <h1>Create account</h1>
-      <p className="muted">You start with $100,000 of virtual money.</p>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <label>
-        Email
-        <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label>
-        Password
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={MIN_PASSWORD_LENGTH}
-          maxLength={72}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      <button type="submit" className="primary" disabled={submitting}>
-        {submitting ? 'Creating account…' : 'Create account'}
-      </button>
-      <p className="switch">
-        Already have an account?{' '}
-        <button type="button" className="link" onClick={onShowLogin}>
-          Log in
+    <AuthLayout
+      footer={
+        <>
+          Already have an account?{' '}
+          <button type="button" className="link" onClick={onShowLogin}>
+            Log in
+          </button>
+        </>
+      }
+    >
+      <form className="auth-form" onSubmit={onSubmit}>
+        <h1>Create account</h1>
+        <p className="muted">You start with $100,000 to trade with.</p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <label>
+          Email
+          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            maxLength={72}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="primary" disabled={submitting}>
+          {submitting ? 'Creating account…' : 'Create account'}
         </button>
-      </p>
-    </form>
+      </form>
+    </AuthLayout>
   )
 }

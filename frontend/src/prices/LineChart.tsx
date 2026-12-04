@@ -2,8 +2,7 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { formatPrice, formatTime } from './format'
 import type { PricePoint } from './usePriceStream'
 
-const HEIGHT = 220
-const MARGIN = { top: 8, right: 96, bottom: 24, left: 4 }
+const MARGIN = { top: 12, right: 92, bottom: 26, left: 0 }
 const Y_TICKS = 4
 
 type Props = {
@@ -39,7 +38,8 @@ function nearestIndex(points: PricePoint[], time: number): number {
 
 export function LineChart({ points, label, formatX = formatTime }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(600)
+  const [size, setSize] = useState({ width: 600, height: 300 })
+  const { width, height } = size
   // The hovered time, not the point index, so the tooltip stays on its point while new points arrive
   const [hoveredTime, setHoveredTime] = useState<number | null>(null)
 
@@ -48,7 +48,9 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
     if (!container || typeof ResizeObserver === 'undefined') {
       return
     }
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({ width: entry.contentRect.width, height: Math.max(entry.contentRect.height, 200) }),
+    )
     observer.observe(container)
     return () => observer.disconnect()
   }, [])
@@ -62,7 +64,7 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
   }
 
   const plotWidth = Math.max(width - MARGIN.left - MARGIN.right, 1)
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom
+  const plotHeight = height - MARGIN.top - MARGIN.bottom
   const firstTime = points[0].time
   const lastTime = points[points.length - 1].time
   const prices = points.map((point) => point.price)
@@ -77,7 +79,7 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
   const x = (time: number) => MARGIN.left + ((time - firstTime) / Math.max(lastTime - firstTime, 1)) * plotWidth
   const y = (price: number) => MARGIN.top + (1 - (price - yMin) / (yMax - yMin)) * plotHeight
 
-  const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.time).toFixed(1)},${y(point.price).toFixed(1)}`).join('')
+  const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.time).toFixed(1)},${y(point.price).toFixed(1)}`).join('')
   const yTicks: number[] = []
   for (let tick = yMin; tick <= yMax + step / 2; tick += step) {
     yTicks.push(tick)
@@ -94,10 +96,10 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
 
   return (
     <div className="chart" ref={containerRef}>
-      <svg width={width} height={HEIGHT} role="img" aria-label={`${label} price chart`}>
+      <svg width={width} height={height} role="img" aria-label={`${label} price chart`}>
         {yTicks.map((tick) => (
           <g key={tick}>
-            <line className="grid" x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />
+            <line className="gridline" x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />
             <text className="axis" x={MARGIN.left + plotWidth + 8} y={y(tick)} dominantBaseline="middle">
               {formatPrice(tick)}
             </text>
@@ -108,13 +110,14 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
             key={tick}
             className="axis"
             x={x(tick)}
-            y={HEIGHT - 6}
+            y={height - 6}
             textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
           >
             {formatX(tick)}
           </text>
         ))}
-        <path className="line" d={path} />
+        <path className="area" d={`${line}L${x(lastTime).toFixed(1)},${MARGIN.top + plotHeight}L${x(firstTime).toFixed(1)},${MARGIN.top + plotHeight}Z`} />
+        <path className="line" d={line} />
         {hoveredPoint && (
           <g>
             <line
@@ -142,10 +145,11 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
         <div
           className="tooltip"
           style={{
-            left: Math.min(Math.max(x(hoveredPoint.time) - 70, 0), Math.max(width - 160, 0)),
+            left: Math.min(Math.max(x(hoveredPoint.time) - 60, 0), Math.max(width - 140, 0)),
           }}
         >
-          {formatX(hoveredPoint.time)} · {formatPrice(hoveredPoint.price)}
+          <span className="muted">{formatX(hoveredPoint.time)}</span>
+          <strong>{formatPrice(hoveredPoint.price)}</strong>
         </div>
       )}
     </div>
