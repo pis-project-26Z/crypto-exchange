@@ -19,6 +19,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+import com.pis.cryptoexchange.TestClockConfiguration;
 import com.pis.cryptoexchange.TestcontainersConfiguration;
 import com.pis.cryptoexchange.api.model.ErrorRest;
 import com.pis.cryptoexchange.api.model.UserRest;
@@ -28,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "binance.enabled=false")
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TestClockConfiguration.class})
 @ExtendWith(SoftAssertionsExtension.class)
 class AuthRestIntegrationTest {
 

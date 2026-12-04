@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.user.UserRepository;
 
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
@@ -31,15 +32,18 @@ class UserServiceTest {
 	@Mock
 	private PasswordEncoder passwordEncoder;
 
+	@Mock
+	private PortfolioUseCase portfolioUseCase;
+
 	private UserService userService;
 
 	@BeforeEach
 	void setUp() {
-		userService = new UserService(userRepository, passwordEncoder);
+		userService = new UserService(userRepository, passwordEncoder, portfolioUseCase);
 	}
 
 	@Test
-	void testRegister_whenEmailIsNew_shouldSaveNormalizedEmailWithHashedPassword(final SoftAssertions softly) {
+	void testRegister_whenEmailIsNew_shouldSaveNormalizedEmailWithHashedPasswordAndOpenPortfolio(final SoftAssertions softly) {
 		// given
 		final var saved = new User(1L, EMAIL, PASSWORD_HASH);
 		when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
@@ -52,6 +56,7 @@ class UserServiceTest {
 		// then
 		softly.assertThat(result).isEqualTo(saved);
 		softly.check(() -> verify(userRepository).create(EMAIL, PASSWORD_HASH));
+		softly.check(() -> verify(portfolioUseCase).open(1L));
 	}
 
 	@Test
