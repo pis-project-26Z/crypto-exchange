@@ -14,8 +14,8 @@ export function useHistory(symbol: string, range: HistoryRange): Candle[] {
       fetchHistory(symbol, range)
         .then((candles) => active && setLoaded({ key: `${symbol}/${range}`, candles }))
         .catch(() => undefined)
-    load()
-    const timer = setInterval(load, REFRESH_MILLIS)
+    void load()
+    const timer = setInterval(() => void load(), REFRESH_MILLIS)
     return () => {
       active = false
       clearInterval(timer)

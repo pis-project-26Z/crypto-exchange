@@ -16,14 +16,15 @@ export function Dashboard({ user, onLogout }: Props) {
   const { series, connected } = usePriceStream()
   const { portfolio, trades, reload } = usePortfolio()
   const [route, navigate] = useHashRoute()
-  const symbols = Object.keys(series).sort()
+  const symbols = Object.keys(series).sort((a, b) => a.localeCompare(b))
   const latestPrices = Object.fromEntries(
     symbols.flatMap((symbol) => {
       const latest = series[symbol].at(-1)
       return latest ? [[symbol, latest.price]] : []
     }),
   )
-  const selectedSymbol = route.page === 'market' ? (route.symbol ?? symbols[0]) : null
+  // Only symbols the backend streams can be selected, whatever the address says
+  const selectedSymbol = route.page === 'market' ? (symbols.find((symbol) => symbol === route.symbol) ?? symbols[0]) : null
 
   return (
     <div className="page">
