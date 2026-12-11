@@ -2,7 +2,7 @@ import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 
 plugins {
 	`java-library`
-	id("org.openapi.generator") version "7.26.0"
+	id("org.openapi.generator") version "7.28.0"
 }
 
 group = "com.pis"
