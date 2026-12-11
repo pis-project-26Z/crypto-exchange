@@ -1,0 +1,152 @@
+openapi: 3.0.3
+
+info:
+  title: Prices
+  version: 0.1.0
+  description: Live cryptocurrency prices from Binance.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Prices
+    description: Live prices.
+
+paths:
+  /prices/stream:
+    get:
+      tags: [Prices]
+      operationId: streamPrices
+      summary: Stream live prices
+      description: |
+        Server-Sent Events stream. Right after connecting and then every 500 ms it sends one `price`
+        event per currency, with the latest price as a `Price` object in JSON. Every currency is sent
+        each time, also when its price did not change, so charts get evenly spaced points.
+        Currencies without any price yet are skipped.
+
+        The stream ends after an hour; the browser's `EventSource` reconnects on its own.
+      responses:
+        '200':
+          $ref: '#/components/responses/PriceStreamResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+  /prices/{symbol}/history:
+    get:
+      tags: [Prices]
+      operationId: getPriceHistory
+      summary: Get the price history of a currency
+      description: |
+        Candles from oldest to newest. The range sets both the period and the candle size:
+        `HOUR` is the last hour in 1-minute candles, `DAY` the last 24 hours in 15-minute candles,
+        `WEEK` the last 7 days in 1-hour candles. The candle still in progress is not included;
+        its price comes from `GET /prices/stream`. An unknown symbol gives an empty list.
+      parameters:
+        - $ref: '#/components/parameters/SymbolPathParam'
+        - $ref: '#/components/parameters/HistoryRangeQueryParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/CandleListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+components:
+  parameters:
+    SymbolPathParam:
+      name: symbol
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 20
+        example: BTCUSDT
+
+    HistoryRangeQueryParam:
+      name: range
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/HistoryRange'
+
+  responses:
+    CandleListResponse:
+      description: Candles, oldest first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CandleList'
+
+    PriceStreamResponse:
+      description: Stream of `price` events.
+      content:
+        text/event-stream:
+          schema:
+            $ref: '#/components/schemas/PriceStream'
+
+  schemas:
+    PriceStream:
+      type: string
+      description: Server-Sent Events stream; each event's data is a `Price`.
+
+    HistoryRange:
+      type: string
+      enum: [HOUR, DAY, WEEK]
+      default: HOUR
+      example: HOUR
+
+    Candle:
+      type: object
+      required: [openTime, open, high, low, close, volume]
+      properties:
+        openTime:
+          type: string
+          format: date-time
+          example: '2026-12-04T12:00:00Z'
+        open:
+          type: number
+          example: 60100.5
+        high:
+          type: number
+          example: 60250
+        low:
+          type: number
+          example: 60010.25
+        close:
+          type: number
+          example: 60123.45
+        volume:
+          type: number
+          description: Traded quantity of the currency.
+          example: 12.345
+
+    CandleList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candle'
+
+    Price:
+      type: object
+      required: [symbol, price, time]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        price:
+          type: number
+          example: 60123.45
+        time:
+          type: string
+          format: date-time
+          description: Time of the trade that set this price.
+          example: '2026-12-03T12:00:00.100Z'

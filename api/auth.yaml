@@ -1,0 +1,173 @@
+openapi: 3.0.3
+
+info:
+  title: Auth
+  version: 0.1.0
+  description: Registration, login and logout, based on the session cookie.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Auth
+    description: Registration, login, logout and the current user.
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Register a new account
+      description: |
+        Creates an account. It does not log the user in; call `POST /auth/login` next.
+        The email is unique case-insensitively.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/RegisterRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/UserResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+        '409':
+          $ref: '#/components/responses/EmailTakenError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in
+      description: |
+        Authenticates the user, creates a session and sets a new CSRF token.
+        Handled by Spring Security's form login, so the body is a form, not JSON.
+
+        A wrong email and a wrong password give the same `401`, so the response does not reveal
+        which accounts exist. Use `GET /auth/me` to get the logged-in user.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/LoginRequestBody'
+      responses:
+        '204':
+          $ref: '#/components/responses/LoggedInResponse'
+        '401':
+          $ref: '#/components/responses/InvalidCredentialsError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Log out
+      description: |
+        Ends the session and removes the CSRF token. Handled by Spring Security's logout.
+        Succeeds also when there is no session.
+      security: []
+      responses:
+        '204':
+          $ref: '#/components/responses/LoggedOutResponse'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the logged-in user
+      responses:
+        '200':
+          $ref: '#/components/responses/UserResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+components:
+  requestBodies:
+    RegisterRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegisterRequest'
+
+    LoginRequestBody:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: '#/components/schemas/LoginRequest'
+
+  responses:
+    UserResponse:
+      description: The user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/User'
+
+    LoggedInResponse:
+      description: Logged in.
+
+    LoggedOutResponse:
+      description: Logged out.
+
+    EmailTakenError:
+      description: An account with this email already exists (`EMAIL_TAKEN`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+    InvalidCredentialsError:
+      description: Wrong email or password. The response has no body.
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: jan.kowalski@example.com
+        password:
+          type: string
+          format: password
+          # BCrypt only uses the first 72 bytes of a password
+          minLength: 8
+          maxLength: 72
+          example: correct-horse-battery
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          example: jan.kowalski@example.com
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          example: correct-horse-battery
+
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 42
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: jan.kowalski@example.com

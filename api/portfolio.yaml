@@ -1,0 +1,221 @@
+openapi: 3.0.3
+
+info:
+  title: Portfolio
+  version: 0.1.0
+  description: |
+    Paper trading with virtual dollars at live Binance prices. Every new account starts with
+    100 000 USD. Trades are executed immediately at the latest known price, with a 0.1% fee
+    charged in dollars.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Portfolio
+    description: Cash, holdings and trades of the logged-in user.
+
+paths:
+  /portfolio:
+    get:
+      tags: [Portfolio]
+      operationId: getPortfolio
+      summary: Get the cash balance and holdings
+      description: |
+        Holdings carry the quantity and the average purchase price (including fees); their current
+        value and unrealized profit come from the live prices of `GET /prices/stream`.
+      responses:
+        '200':
+          $ref: '#/components/responses/PortfolioResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+  /trades:
+    get:
+      tags: [Portfolio]
+      operationId: getTrades
+      summary: Get the trade history, newest first
+      responses:
+        '200':
+          $ref: '#/components/responses/TradeListResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+    post:
+      tags: [Portfolio]
+      operationId: createTrade
+      summary: Buy or sell now at the latest price
+      description: |
+        Exactly one of `quantity` and `amount` is given:
+        - `quantity`: how much of the currency to buy or sell; rounded down to the currency's quantity step.
+        - `amount`: how many dollars to spend or receive before the fee; turned into a quantity at the
+          latest price and rounded down to the step.
+
+        Errors: `INVALID_ORDER` (both or neither given, or not positive), `UNKNOWN_SYMBOL` (400);
+        `INSUFFICIENT_FUNDS`, `INSUFFICIENT_HOLDINGS`, `AMOUNT_TOO_SMALL` (quantity rounds down to zero) (422);
+        `PRICE_UNAVAILABLE` (no price received yet for the currency) (503).
+      requestBody:
+        $ref: '#/components/requestBodies/TradeRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/TradeResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+        '422':
+          $ref: '#/components/responses/TradeRejectedError'
+        '503':
+          $ref: '#/components/responses/PriceUnavailableError'
+
+components:
+  requestBodies:
+    TradeRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TradeRequest'
+
+  responses:
+    PortfolioResponse:
+      description: The portfolio.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Portfolio'
+
+    TradeResponse:
+      description: The executed trade.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Trade'
+
+    TradeListResponse:
+      description: Trades, newest first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TradeList'
+
+    TradeRejectedError:
+      description: The trade cannot be executed (`INSUFFICIENT_FUNDS`, `INSUFFICIENT_HOLDINGS`, `AMOUNT_TOO_SMALL`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+    PriceUnavailableError:
+      description: No price has been received for the currency yet (`PRICE_UNAVAILABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+  schemas:
+    TradeSide:
+      type: string
+      enum: [BUY, SELL]
+      example: BUY
+
+    TradeRequest:
+      type: object
+      required: [symbol, side]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        side:
+          $ref: '#/components/schemas/TradeSide'
+        quantity:
+          type: number
+          description: Quantity of the currency. Mutually exclusive with `amount`.
+          example: 0.05
+        amount:
+          type: number
+          description: Dollars before the fee. Mutually exclusive with `quantity`.
+          example: 500
+
+    Trade:
+      type: object
+      required: [id, symbol, side, quantity, price, value, fee, executedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 7
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        side:
+          $ref: '#/components/schemas/TradeSide'
+        quantity:
+          type: number
+          example: 0.05
+        price:
+          type: number
+          description: Price per unit the trade was executed at.
+          example: 60123.45
+        value:
+          type: number
+          description: Quantity × price, in dollars, before the fee.
+          example: 3006.17
+        fee:
+          type: number
+          description: Fee in dollars.
+          example: 3.01
+        realizedProfit:
+          type: number
+          nullable: true
+          description: For sells, the profit against the average purchase price, after the fee.
+          example: 41.5
+        executedAt:
+          type: string
+          format: date-time
+          example: '2026-12-04T12:00:00Z'
+
+    TradeList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trade'
+
+    Holding:
+      type: object
+      required: [symbol, quantity, averagePrice]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        quantity:
+          type: number
+          example: 0.05
+        averagePrice:
+          type: number
+          description: Average purchase price per unit, including the buy fees.
+          example: 60183.57
+
+    Portfolio:
+      type: object
+      required: [cash, holdings]
+      properties:
+        cash:
+          type: number
+          description: Dollars available.
+          example: 96990.82
+        holdings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Holding'

@@ -16,7 +16,12 @@ pipeline {
                         timeout(time: 30, unit: 'MINUTES')
                     }
                     agent {
-                        docker { image 'eclipse-temurin:25-jdk' }
+                        docker {
+                            image 'eclipse-temurin:25-jdk'
+                            // Tests start PostgreSQL with Testcontainers, so the build needs the host's Docker socket;
+                            // 110 is the docker group that owns the socket on the CI VM
+                            args '-v /var/run/docker.sock:/var/run/docker.sock --group-add 110'
+                        }
                     }
                     environment {
                         // The container has no writable $HOME, so keep Gradle's cache in the workspace

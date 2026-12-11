@@ -1,111 +1,758 @@
+/* Graph paper: the app trades with paper money, so the page is a sheet of it and the chart is drawn in ink on top */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  color-scheme: light;
+  --paper: #eef2f7;
+  --grid-minor: rgba(31, 79, 209, 0.045);
+  --grid-major: rgba(31, 79, 209, 0.085);
+  --sheet: #ffffff;
+  --rule: #d5dde9;
+  --ink: #14233b;
+  --ink-soft: #5a6b85;
+  --pen: #1f4fd1;
+  --pen-wash: rgba(31, 79, 209, 0.08);
+  --marker: #f7d64a;
+  --on-marker: #14233b;
+  --up: #0e7c55;
+  --down: #c8372d;
+  --cash: #b3bfd0;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --font: 'Archivo Variable', system-ui, sans-serif;
+  --wide: 125%;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  font: 15px/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-attachment: fixed;
 }
 
+/* Blueprint at night: the same sheet in the system's dark mode */
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    color-scheme: dark;
+    --paper: #0f2140;
+    --grid-minor: rgba(173, 200, 255, 0.05);
+    --grid-major: rgba(173, 200, 255, 0.1);
+    --sheet: #15294d;
+    --rule: #2a426b;
+    --ink: #e8eef8;
+    --ink-soft: #9aabc6;
+    --pen: #7fa8ff;
+    --pen-wash: rgba(127, 168, 255, 0.1);
+    --marker: #f2cf3d;
+    --on-marker: #14233b;
+    --up: #3cc48e;
+    --down: #ff7a6e;
+    --cash: #50668c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
 }
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
+h2,
 p {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+button,
+input {
+  font: inherit;
+  color: inherit;
 }
 
-code {
+button {
+  cursor: pointer;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  border-radius: 8px;
+  padding: 7px 14px;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--down);
+}
+
+.error {
+  color: var(--down);
+}
+
+/* Primary action: an ink-filled button */
+.primary {
+  background: var(--pen);
+  border-color: var(--pen);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .primary {
+    color: #0f2140;
+  }
+}
+
+/* Segmented choices are highlighted with the marker, like ticking an option on paper */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--sheet);
+}
+
+.segmented button {
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  padding: 4px 12px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--marker);
+  color: var(--on-marker);
+}
+
+/* ---------- Shell ---------- */
+
+.page {
+  max-width: 2400px;
+  margin: 0 auto;
+  padding: 20px clamp(20px, 3.5vw, 64px) 48px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 36px;
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 750;
+  font-stretch: var(--wide);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.status {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--ink-soft);
+  vertical-align: middle;
+}
+
+.status.live {
+  background: var(--up);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 12px;
+  line-height: 1.25;
+}
+
+.tab strong {
+  font-weight: 700;
+  font-stretch: var(--wide);
+}
+
+.tab span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.tab:hover {
+  background: var(--sheet);
+}
+
+.tab[aria-current='page'] {
+  background: var(--marker);
+  color: var(--on-marker);
+}
+
+.tab[aria-current='page'] span {
+  color: var(--on-marker);
+}
+
+.account-area {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+  padding: 6px 12px;
+}
+
+.account span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.account strong {
+  font-weight: 700;
+  font-stretch: var(--wide);
+}
+
+.account[aria-current='page'] {
+  border-color: var(--pen);
+  box-shadow: inset 0 0 0 1px var(--pen);
+}
+
+.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.quiet:hover {
+  color: var(--ink);
+}
+
+/* ---------- Market ---------- */
+
+.market {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px);
+  gap: clamp(28px, 3vw, 56px);
+  align-items: start;
+}
+
+.market-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.market-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.market-name span {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+/* The one loud element: the live price, set wide and large */
+.hero-price {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: clamp(40px, 5.6vw, 104px);
+  line-height: 1;
+  font-weight: 700;
+  font-stretch: var(--wide);
+  letter-spacing: -0.025em;
+}
+
+.range-change {
+  font-weight: 600;
+}
+
+/* Rolling digits: each digit is a strip 0–9 that slides to its value */
+.ticker {
+  /* Just taller than the digits, so the neighbouring digits on the strip do not peek in */
+  --digit-height: 1.05em;
+  display: inline-flex;
+  align-items: flex-end;
+  line-height: var(--digit-height);
+  white-space: nowrap;
+}
+
+.ticker-digit {
+  display: inline-block;
+  height: var(--digit-height);
+  overflow: hidden;
+}
+
+.ticker-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Cents change on almost every tick; only the digits before the point roll */
+.ticker-digit.instant .ticker-strip {
+  transition: none;
+}
+
+.ticker-strip span {
+  height: var(--digit-height);
+  line-height: var(--digit-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-strip {
+    transition: none;
+  }
+}
+
+.chart {
+  position: relative;
+  /* The chart fills the height the window leaves under the price */
+  height: clamp(280px, calc(100vh - 340px), 1100px);
+}
+
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart .axis {
+  fill: var(--ink-soft);
+  font-size: 11px;
+}
+
+.chart .gridline {
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.chart .area {
+  fill: var(--pen-wash);
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .crosshair {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+.chart .marker {
+  fill: var(--pen);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tooltip strong {
+  font-size: 14px;
+}
+
+.empty {
+  height: clamp(280px, calc(100vh - 340px), 1100px);
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+/* The order ticket: the only paper slip on the page, with a torn-off top edge */
+.ticket {
+  position: sticky;
+  top: 20px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-top: 2px dashed var(--rule);
+  border-radius: 0 0 10px 10px;
+  padding: 20px;
+  display: grid;
+  /* minmax(0, …) on every level, so no field can push the ticket wider than its column */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.ticket h2 {
   font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  font-weight: 700;
+  font-stretch: var(--wide);
+}
+
+.ticket .segmented {
+  width: 100%;
+}
+
+.ticket .segmented button {
+  flex: 1;
+}
+
+.ticket-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.ticket-input div {
+  display: flex;
+  gap: 8px;
+}
+
+.ticket-input input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ticket-input .segmented {
+  width: auto;
+}
+
+.estimate {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.estimate div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.estimate dt {
+  color: var(--ink-soft);
+}
+
+.estimate dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ticket .primary {
+  padding: 11px;
+  font-size: 16px;
+}
+
+.ticket-message {
+  font-size: 13px;
+}
+
+.position {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+/* ---------- Portfolio ---------- */
+
+.portfolio {
+  display: grid;
+  /* minmax(0, …) lets wide tables scroll inside their box instead of stretching the page */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+.portfolio-hero p {
+  color: var(--ink-soft);
+}
+
+.portfolio-hero .hero-price {
+  margin-top: 4px;
+}
+
+.allocation {
+  display: grid;
+  gap: 12px;
+}
+
+.allocation-bar {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+}
+
+.allocation-bar span {
+  border-radius: 3px;
+}
+
+.allocation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.allocation-legend li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  align-self: center;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 700;
+  font-stretch: var(--wide);
+  margin-bottom: 10px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+}
+
+th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--rule);
+  padding: 9px 14px;
+}
+
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+th.number,
+td.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.portfolio-logout {
+  display: none;
+  justify-self: start;
+}
+
+@media (max-width: 860px) {
+  .portfolio-logout {
+    display: block;
+  }
+}
+
+/* ---------- Sign in ---------- */
+
+.auth {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.auth-sheet {
+  width: min(380px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.auth-sheet .brand {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.auth-sheet .lead {
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-top: 2px dashed var(--rule);
+  border-radius: 0 0 10px 10px;
+  padding: 24px;
+}
+
+.auth-form h1 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.auth-form input {
+  padding: 9px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 15px;
+}
+
+.auth-form .primary {
+  margin-top: 4px;
+  padding: 10px;
+}
+
+.switch {
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--pen);
+  font-weight: 600;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 860px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .tabs {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .account-area {
+    margin-left: auto;
+  }
+
+  .account span {
+    display: none;
+  }
+
+  .header-logout {
+    display: none;
+  }
+
+  .brand {
+    font-size: 15px;
+  }
+
+  .market {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket {
+    position: static;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ticket-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
