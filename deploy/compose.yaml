@@ -1,0 +1,45 @@
+# Runs the app on the CI VM. The pipeline sets IMAGE_TAG and DB_PASSWORD; see the Deploy stage in the Jenkinsfile.
+name: crypto-exchange
+
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cryptoexchange
+      POSTGRES_USER: cryptoexchange
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cryptoexchange", "-d", "cryptoexchange"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    image: ${REGISTRY:-127.0.0.1:8082}/crypto-exchange/backend:${IMAGE_TAG:?IMAGE_TAG is required}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cryptoexchange
+      SPRING_DATASOURCE_USERNAME: cryptoexchange
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The JRE image has no curl, so check that the port accepts connections
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      retries: 30
+
+  frontend:
+    image: ${REGISTRY:-127.0.0.1:8082}/crypto-exchange/frontend:${IMAGE_TAG}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
