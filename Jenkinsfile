@@ -32,6 +32,7 @@ pipeline {
                             sh './gradlew build --no-daemon'
                         }
                         stash name: 'backend-sonar', includes: 'backend/build/classes/java/main/**,backend/build/reports/jacoco/test/jacocoTestReport.xml'
+                        stash name: 'backend-jar', includes: 'backend/build/libs/cryptoexchange.jar'
                     }
                     post {
                         always {
@@ -66,6 +67,7 @@ pipeline {
                             sh 'npm run build'
                         }
                         stash name: 'frontend-sonar', includes: 'frontend/coverage/lcov.info'
+                        stash name: 'frontend-dist', includes: 'frontend/dist/**'
                     }
                     post {
                         always {
@@ -136,5 +138,58 @@ pipeline {
                      }
                  }
              }
+
+        // Every new version on main becomes Docker images in Nexus and then runs on the CI VM
+        stage('Deliver') {
+            when {
+                branch 'main'
+            }
+            options {
+                timeout(time: 20, unit: 'MINUTES')
+            }
+            agent {
+                docker {
+                    // Has the compose and buildx plugins that the agent itself lacks; works on the host's Docker,
+                    // like the Backend stage (110 is the docker group on the CI VM)
+                    image 'docker:29-cli'
+                    args '--entrypoint= -v /var/run/docker.sock:/var/run/docker.sock --group-add 110'
+                }
+            }
+            environment {
+                // The container has no writable $HOME for docker login
+                DOCKER_CONFIG = "${WORKSPACE}/.docker"
+                // 127.0.0.1 is the VM itself, and Docker trusts a registry there without HTTPS
+                REGISTRY = '127.0.0.1:8082'
+                NEXUS = credentials('nexus-creds')
+            }
+            stages {
+                stage('Images') {
+                    steps {
+                        unstash 'backend-jar'
+                        unstash 'frontend-dist'
+                        sh '''
+                            IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
+                            echo "$NEXUS_PSW" | docker login "$REGISTRY" --username "$NEXUS_USR" --password-stdin
+                            for app in backend frontend; do
+                                docker build --tag "$REGISTRY/crypto-exchange/$app:$IMAGE_TAG" --tag "$REGISTRY/crypto-exchange/$app:latest" "$app"
+                                docker push --all-tags "$REGISTRY/crypto-exchange/$app"
+                            done
+                        '''
+                    }
+                }
+                stage('Deploy') {
+                    environment {
+                        DB_PASSWORD = credentials('crypto-exchange-db-password')
+                    }
+                    steps {
+                        sh '''
+                            export IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
+                            docker compose --file deploy/compose.yaml pull
+                            docker compose --file deploy/compose.yaml up --detach --wait --wait-timeout 300
+                        '''
+                    }
+                }
+            }
+        }
     }
 }

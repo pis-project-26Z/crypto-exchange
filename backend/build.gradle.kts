@@ -83,6 +83,11 @@ dependencies {
 	errorprone("com.uber.nullaway:nullaway:0.14.4")
 }
 
+// A fixed name, so the Docker image does not depend on the project version
+tasks.bootJar {
+	archiveFileName = "cryptoexchange.jar"
+}
+
 tasks.bootRun {
 	systemProperty("spring.profiles.active", "dev")
 }
