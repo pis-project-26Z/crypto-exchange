@@ -47,6 +47,7 @@ class ActuatorIntegrationTest {
 		// then
 		final var body = new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
 		softly.assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
+		softly.assertThat(body).contains("cryptoexchange_prices_sse_clients");
 		softly.assertThat(body).contains("application=\"cryptoexchange\"");
 	}
 }
