@@ -13,6 +13,8 @@ import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.portfolio.PortfolioRepository;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -26,6 +28,7 @@ class PortfolioService implements PortfolioUseCase {
 	private final PriceUseCase priceUseCase;
 	private final TradingProperties properties;
 	private final Clock clock;
+	private final MeterRegistry meterRegistry;
 
 	@Override
 	public void open(final long userId) {
@@ -43,14 +46,14 @@ class PortfolioService implements PortfolioUseCase {
 	public Trade trade(final long userId, final TradeOrder order) {
 		final var step = properties.quantitySteps().get(order.symbol());
 		if (step == null) {
-			throw new UnknownSymbolException(order.symbol());
+			throw reject("unknown_symbol", new UnknownSymbolException(order.symbol()));
 		}
 		final var price = priceUseCase.findCurrent(order.symbol())
-				.orElseThrow(() -> new PriceUnavailableException(order.symbol()))
+				.orElseThrow(() -> reject("price_unavailable", new PriceUnavailableException(order.symbol())))
 				.price();
 		final var quantity = roundDownToStep(requestedQuantity(order, price), step);
 		if (quantity.signum() == 0) {
-			throw new AmountTooSmallException();
+			throw reject("amount_too_small", new AmountTooSmallException());
 		}
 		final var value = quantity.multiply(price).setScale(CASH_SCALE, RoundingMode.HALF_UP);
 		final var fee = value.multiply(properties.feeRate()).setScale(CASH_SCALE, RoundingMode.HALF_UP);
@@ -59,7 +62,9 @@ class PortfolioService implements PortfolioUseCase {
 			case BUY -> buy(userId, order.symbol(), quantity, price, value, fee, cash);
 			case SELL -> sell(userId, order.symbol(), quantity, price, value, fee, cash);
 		};
-		return portfolioRepository.saveTrade(userId, trade);
+		final var savedTrade = portfolioRepository.saveTrade(userId, trade);
+		recordTradeMetrics(savedTrade);
+		return savedTrade;
 	}
 
 	@Override
@@ -71,7 +76,7 @@ class PortfolioService implements PortfolioUseCase {
 			final BigDecimal value, final BigDecimal fee, final BigDecimal cash) {
 		final var cost = value.add(fee);
 		if (cash.compareTo(cost) < 0) {
-			throw new InsufficientFundsException();
+			throw reject("insufficient_funds", new InsufficientFundsException());
 		}
 		final var holding = portfolioRepository.findHolding(userId, symbol);
 		final var oldQuantity = holding.map(Holding::quantity).orElse(BigDecimal.ZERO);
@@ -87,7 +92,7 @@ class PortfolioService implements PortfolioUseCase {
 			final BigDecimal value, final BigDecimal fee, final BigDecimal cash) {
 		final var holding = portfolioRepository.findHolding(userId, symbol)
 				.filter(h -> h.quantity().compareTo(quantity) >= 0)
-				.orElseThrow(InsufficientHoldingsException::new);
+				.orElseThrow(() -> reject("insufficient_holdings", new InsufficientHoldingsException()));
 		final var proceeds = value.subtract(fee);
 		final var realizedProfit = proceeds.subtract(quantity.multiply(holding.averagePrice()))
 				.setScale(CASH_SCALE, RoundingMode.HALF_UP);
@@ -106,7 +111,7 @@ class PortfolioService implements PortfolioUseCase {
 		return new Trade(0, symbol, side, quantity, price, value, fee, realizedProfit, clock.instant());
 	}
 
-	private static BigDecimal requestedQuantity(final TradeOrder order, final BigDecimal price) {
+	private BigDecimal requestedQuantity(final TradeOrder order, final BigDecimal price) {
 		final var quantity = order.quantity();
 		final var amount = order.amount();
 		if (quantity != null && amount == null && quantity.signum() > 0) {
@@ -115,7 +120,37 @@ class PortfolioService implements PortfolioUseCase {
 		if (amount != null && quantity == null && amount.signum() > 0) {
 			return amount.divide(price, QUANTITY_SCALE, RoundingMode.DOWN);
 		}
-		throw new InvalidOrderException();
+		throw reject("invalid_order", new InvalidOrderException());
+	}
+
+	private void recordTradeMetrics(final Trade trade) {
+		final var side = trade.side().name();
+		Counter.builder("cryptoexchange.trading.orders")
+				.description("Total number of executed paper trades")
+				.tags("symbol", trade.symbol(), "side", side)
+				.register(meterRegistry)
+				.increment();
+		Counter.builder("cryptoexchange.trading.volume")
+				.description("Total paper trading volume in USD")
+				.baseUnit("usd")
+				.tags("symbol", trade.symbol(), "side", side)
+				.register(meterRegistry)
+				.increment(trade.value().doubleValue());
+		Counter.builder("cryptoexchange.trading.fees")
+				.description("Total paper trading fees collected in USD")
+				.baseUnit("usd")
+				.tags("symbol", trade.symbol())
+				.register(meterRegistry)
+				.increment(trade.fee().doubleValue());
+	}
+
+	private <T extends RuntimeException> T reject(final String reason, final T exception) {
+		Counter.builder("cryptoexchange.trading.rejections")
+				.description("Total number of rejected paper trade orders")
+				.tag("reason", reason)
+				.register(meterRegistry)
+				.increment();
+		return exception;
 	}
 
 	// Rounds down, so a trade never spends or sells more than was asked for
