@@ -23,6 +23,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cryptoexchange
       SPRING_DATASOURCE_USERNAME: cryptoexchange
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
     depends_on:
       postgres:
         condition: service_healthy

@@ -27,6 +27,8 @@ import com.pis.cryptoexchange.domain.price.Price;
 import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.portfolio.PortfolioRepository;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class PortfolioServiceTest {
 
@@ -42,11 +44,14 @@ class PortfolioServiceTest {
 	@Mock
 	private PriceUseCase priceUseCase;
 
+	private SimpleMeterRegistry meterRegistry;
 	private PortfolioService portfolioService;
 
 	@BeforeEach
 	void setUp() {
-		portfolioService = new PortfolioService(portfolioRepository, priceUseCase, PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
+		meterRegistry = new SimpleMeterRegistry();
+		portfolioService = new PortfolioService(portfolioRepository, priceUseCase, PROPERTIES,
+				Clock.fixed(NOW, ZoneOffset.UTC), meterRegistry);
 	}
 
 	@Test
@@ -81,6 +86,12 @@ class PortfolioServiceTest {
 		final var holding = savedHolding();
 		softly.assertThat(holding.quantity()).isEqualByComparingTo("0.05");
 		softly.assertThat(holding.averagePrice()).isEqualByComparingTo("60060");
+		softly.assertThat(meterRegistry.get("cryptoexchange.trading.orders").tags("symbol", BTC, "side", "BUY").counter().count())
+				.isEqualTo(1.0);
+		softly.assertThat(meterRegistry.get("cryptoexchange.trading.volume").tags("symbol", BTC, "side", "BUY").counter().count())
+				.isEqualTo(3000.0);
+		softly.assertThat(meterRegistry.get("cryptoexchange.trading.fees").tag("symbol", BTC).counter().count())
+				.isEqualTo(3.0);
 	}
 
 	@Test
@@ -129,6 +140,8 @@ class PortfolioServiceTest {
 				.isInstanceOf(InsufficientFundsException.class);
 		softly.check(() -> verify(portfolioRepository, never()).updateCash(anyLong(), any()));
 		softly.check(() -> verify(portfolioRepository, never()).saveTrade(anyLong(), any()));
+		softly.assertThat(meterRegistry.get("cryptoexchange.trading.rejections").tag("reason", "insufficient_funds").counter().count())
+				.isEqualTo(1.0);
 	}
 
 	@Test

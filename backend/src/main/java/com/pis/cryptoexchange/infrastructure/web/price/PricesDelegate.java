@@ -20,12 +20,13 @@ import com.pis.cryptoexchange.domain.price.HistoryRange;
 import com.pis.cryptoexchange.interfaces.ingoing.price.CandleUseCase;
 import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
 
-import lombok.RequiredArgsConstructor;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 class PricesDelegate implements PricesApiDelegate {
 
 	private static final long STREAM_TIMEOUT_MILLIS = Duration.ofHours(1).toMillis();
@@ -34,7 +35,21 @@ class PricesDelegate implements PricesApiDelegate {
 	private final PriceUseCase priceUseCase;
 	private final CandleUseCase candleUseCase;
 	private final PriceRestMapper priceRestMapper;
+	private final Counter sseErrorsCounter;
 	private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
+
+	PricesDelegate(final PriceUseCase priceUseCase, final CandleUseCase candleUseCase,
+			final PriceRestMapper priceRestMapper, final MeterRegistry meterRegistry) {
+		this.priceUseCase = priceUseCase;
+		this.candleUseCase = candleUseCase;
+		this.priceRestMapper = priceRestMapper;
+		this.sseErrorsCounter = Counter.builder("cryptoexchange.prices.sse.errors")
+				.description("Number of SSE price stream send errors")
+				.register(meterRegistry);
+		Gauge.builder("cryptoexchange.prices.sse.clients", emitters, List::size)
+				.description("Number of active SSE price stream clients")
+				.register(meterRegistry);
+	}
 
 	@Override
 	public ResponseEntity<SseEmitter> streamPrices() {
@@ -75,6 +90,7 @@ class PricesDelegate implements PricesApiDelegate {
 			}
 		} catch (final IOException | IllegalStateException e) {
 			// The browser went away; drop the stream instead of failing every later send
+			sseErrorsCounter.increment();
 			log.debug("Dropping a closed price stream: {}", e.getMessage());
 			emitters.remove(emitter);
 			emitter.completeWithError(e);

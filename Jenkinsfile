@@ -189,6 +189,18 @@ pipeline {
                         '''
                     }
                 }
+                stage('Deploy Monitoring') {
+                    environment {
+                        GRAFANA_ADMIN_PASSWORD = credentials('crypto-exchange-grafana-password')
+                        DISCORD_WEBHOOK_URL = credentials('crypto-exchange-discord-webhook')
+                    }
+                    steps {
+                        sh '''
+                            docker compose --file monitoring/compose.yaml pull
+                            docker compose --file monitoring/compose.yaml up --detach --force-recreate --remove-orphans
+                        '''
+                    }
+                }
             }
         }
     }
