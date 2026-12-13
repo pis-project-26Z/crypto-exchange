@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>pis-project-26Z/crypto-exchange-infra//renovate/default"],
+  "packageRules": [
+    {
+      "matchFileNames": ["frontend/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "frontend minor and patch"
+    },
+    {
+      "matchFileNames": ["backend/**", "api/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "backend minor and patch"
+    },
+    {
+      "description": "Tests and the servers run the same PostgreSQL major",
+      "matchDepNames": ["postgres"],
+      "groupName": "postgres"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "PostgreSQL image of the integration tests",
+      "managerFilePatterns": ["/^backend/src/test/.+\\.java$/"],
+      "matchStrings": ["PostgreSQLContainer\\(\"(?<depName>postgres):(?<currentValue>[^\"]+)\"\\)"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
