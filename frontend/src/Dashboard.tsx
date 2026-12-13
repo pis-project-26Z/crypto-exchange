@@ -6,6 +6,7 @@ import { valuePortfolio } from './portfolio/valuation'
 import { baseAsset, formatPrice } from './prices/format'
 import { usePriceStream } from './prices/usePriceStream'
 import { useHashRoute } from './useHashRoute'
+import { AppVersion } from './version/AppVersion'
 
 type Props = {
   user: User
@@ -31,6 +32,7 @@ export function Dashboard({ user, onLogout }: Props) {
       <header className="topbar">
         <div className="brand">
           Crypto Exchange
+          <AppVersion />
           <span
             className={`status ${connected ? 'live' : ''}`}
             role="img"

@@ -756,3 +756,10 @@ button.link {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
+
+.app-version {
+  margin-left: 8px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--muted);
+}

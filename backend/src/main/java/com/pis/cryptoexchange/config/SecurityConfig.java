@@ -29,7 +29,7 @@ class SecurityConfig {
 		return http
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(API_BASE_PATH + PATH_REGISTER).permitAll()
-						.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
+						.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
 						.anyRequest().authenticated())
 				.csrf(CsrfConfigurer::spa)
 				.formLogin(login -> login
