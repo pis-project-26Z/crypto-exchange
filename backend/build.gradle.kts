@@ -195,7 +195,8 @@ fun appVersion(): String {
 version = appVersion()
 
 fun requireReleasable(branch: String) {
-	if (git("status", "--porcelain").isNotEmpty()) {
+	// Untracked files do not change what gets tagged, and CI workspaces keep some from earlier builds
+	if (git("status", "--porcelain", "--untracked-files=no").isNotEmpty()) {
 		throw GradleException("Commit or stash your changes first")
 	}
 	git("fetch", "--quiet", "--tags", "origin", branch)
