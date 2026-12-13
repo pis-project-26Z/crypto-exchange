@@ -8,7 +8,42 @@ pipeline {
         timestamps()
     }
 
+    parameters {
+        choice(name: 'RELEASE', choices: ['none', 'minor', 'major', 'patch'],
+            description: 'minor or major on main: tag the release and create its release/X.Y branch, which deploys to prod. patch on release/X.Y: tag the next patch and deploy it to prod.')
+    }
+
+    environment {
+        GITVERSION_IMAGE = 'gittools/gitversion:7.0.1'
+    }
+
     stages {
+        // One version for the whole build (see README and GitVersion.yml): a tagged commit is a release and goes to prod,
+        // main is a snapshot for dev, everything else is only built and tested
+        stage('Version') {
+            options {
+                timeout(time: 10, unit: 'MINUTES')
+            }
+            // The agent itself has git, ssh and docker
+            agent any
+            steps {
+                sh "git fetch --quiet --tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'"
+                script {
+                    if (params.RELEASE && params.RELEASE != 'none') {
+                        withCredentials([sshUserPrivateKey(credentialsId: 'app-repo-release-key', keyFileVariable: 'RELEASE_KEY')]) {
+                            sh 'sh scripts/release.sh'
+                        }
+                    }
+                    env.APP_VERSION = sh(script: 'sh scripts/gitversion.sh SemVer', returnStdout: true).trim()
+                    // A release made from main is deployed by the build of its new release branch
+                    def releasedFromMain = params.RELEASE in ['minor', 'major']
+                    env.DEPLOY_TO = releasedFromMain ? '' : (!env.APP_VERSION.contains('-') ? 'prod' : (env.BRANCH_NAME == 'main' ? 'dev' : ''))
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${env.APP_VERSION}"
+                    currentBuild.description = releasedFromMain ? "released ${env.APP_VERSION}" : (env.DEPLOY_TO ? "deploys to ${env.DEPLOY_TO}" : 'build only')
+                }
+            }
+        }
+
         stage('Build') {
             parallel {
                 stage('Backend') {
@@ -87,6 +122,10 @@ pipeline {
         }
 
         stage('Sonar') {
+            // A release is a commit that was already analysed before it was tagged
+            when {
+                expression { env.DEPLOY_TO != 'prod' }
+            }
             options {
                 timeout(time: 15, unit: 'MINUTES')
             }
@@ -114,8 +153,9 @@ pipeline {
             }
         }
         stage('Publish to Nexus') {
+                 // Only releases: a snapshot in maven-releases could never be replaced
                  when {
-                     branch 'main'
+                     expression { env.DEPLOY_TO == 'prod' }
                  }
                  options {
                      timeout(time: 15, unit: 'MINUTES')
@@ -139,10 +179,10 @@ pipeline {
                  }
              }
 
-        // Every new version on main becomes Docker images in Nexus and then runs on the CI VM
+        // main goes to dev, releases go to prod; both become Docker images in Nexus first
         stage('Deliver') {
             when {
-                branch 'main'
+                expression { env.DEPLOY_TO in ['dev', 'prod'] }
             }
             options {
                 timeout(time: 20, unit: 'MINUTES')
@@ -168,11 +208,10 @@ pipeline {
                         unstash 'backend-jar'
                         unstash 'frontend-dist'
                         sh '''
-                            IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
                             echo "$NEXUS_PSW" | docker login "$REGISTRY" --username "$NEXUS_USR" --password-stdin
                             for app in backend frontend; do
-                                docker build --tag "$REGISTRY/crypto-exchange/$app:$IMAGE_TAG" --tag "$REGISTRY/crypto-exchange/$app:latest" "$app"
-                                docker push --all-tags "$REGISTRY/crypto-exchange/$app"
+                                docker build --tag "$REGISTRY/crypto-exchange/$app:$APP_VERSION" "$app"
+                                docker push "$REGISTRY/crypto-exchange/$app:$APP_VERSION"
                             done
                         '''
                     }
@@ -184,7 +223,7 @@ pipeline {
         // Its pipeline then deploys it. The deploy key is the only actor allowed to push there without review.
         stage('Release') {
             when {
-                branch 'main'
+                expression { env.DEPLOY_TO in ['dev', 'prod'] }
             }
             options {
                 timeout(time: 5, unit: 'MINUTES')
@@ -194,19 +233,18 @@ pipeline {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: 'infra-repo-deploy-key', keyFileVariable: 'DEPLOY_KEY')]) {
                     sh '''
-                        IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
                         export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$WORKSPACE/.known_hosts"
                         rm -rf infra
                         git clone --quiet git@github.com:pis-project-26Z/crypto-exchange-infra.git infra
                         cd infra
                         git config user.name 'Jenkins'
                         git config user.email 'jenkins@pis06'
-                        echo "IMAGE_TAG=$IMAGE_TAG" > apps/crypto-exchange/version.env
+                        sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$APP_VERSION/" "apps/crypto-exchange/$DEPLOY_TO.env"
                         if git diff --quiet; then
-                            echo "The infrastructure repository already runs $IMAGE_TAG"
+                            echo "$DEPLOY_TO already runs $APP_VERSION"
                             exit 0
                         fi
-                        git commit --quiet --all --message "[deploy]: crypto-exchange $IMAGE_TAG"
+                        git commit --quiet --all --message "[deploy]: crypto-exchange $DEPLOY_TO $APP_VERSION"
                         # Someone may have changed the infrastructure repository meanwhile; put this commit on top and retry
                         for attempt in 1 2 3; do
                             git push --quiet origin HEAD:main && exit 0
