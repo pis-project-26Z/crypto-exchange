@@ -19,6 +19,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.user.UserRepository;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class UserServiceTest {
 
@@ -35,11 +37,13 @@ class UserServiceTest {
 	@Mock
 	private PortfolioUseCase portfolioUseCase;
 
+	private SimpleMeterRegistry meterRegistry;
 	private UserService userService;
 
 	@BeforeEach
 	void setUp() {
-		userService = new UserService(userRepository, passwordEncoder, portfolioUseCase);
+		meterRegistry = new SimpleMeterRegistry();
+		userService = new UserService(userRepository, passwordEncoder, portfolioUseCase, meterRegistry);
 	}
 
 	@Test
@@ -57,6 +61,7 @@ class UserServiceTest {
 		softly.assertThat(result).isEqualTo(saved);
 		softly.check(() -> verify(userRepository).create(EMAIL, PASSWORD_HASH));
 		softly.check(() -> verify(portfolioUseCase).open(1L));
+		softly.assertThat(meterRegistry.get("cryptoexchange.users.registrations").counter().count()).isEqualTo(1.0);
 	}
 
 	@Test

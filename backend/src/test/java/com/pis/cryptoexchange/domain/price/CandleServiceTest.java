@@ -27,6 +27,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.pis.cryptoexchange.interfaces.outgoing.price.CandleRepository;
 import com.pis.cryptoexchange.interfaces.outgoing.price.MarketDataClient;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 @ExtendWith({MockitoExtension.class, SoftAssertionsExtension.class})
 class CandleServiceTest {
 
@@ -40,12 +42,14 @@ class CandleServiceTest {
 	@Mock
 	private MarketDataClient marketDataClient;
 
+	private SimpleMeterRegistry meterRegistry;
 	private CandleService candleService;
 
 	@BeforeEach
 	void setUp() {
+		meterRegistry = new SimpleMeterRegistry();
 		candleService = new CandleService(candleRepository, marketDataClient,
-				new PriceHistoryProperties(Duration.ofDays(7)), Clock.fixed(NOW, ZoneOffset.UTC));
+				new PriceHistoryProperties(Duration.ofDays(7)), Clock.fixed(NOW, ZoneOffset.UTC), meterRegistry);
 	}
 
 	@Test
@@ -65,6 +69,8 @@ class CandleServiceTest {
 		// then
 		softly.check(() -> verify(candleRepository).saveAll(fullPage));
 		softly.check(() -> verify(candleRepository).saveAll(lastPage));
+		softly.assertThat(meterRegistry.get("cryptoexchange.candles.saved").tags("symbol", BTC, "source", "backfill").counter().count())
+				.isEqualTo(CandleService.PAGE_SIZE + 10);
 	}
 
 	@Test

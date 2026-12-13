@@ -11,6 +11,8 @@ import com.pis.cryptoexchange.interfaces.ingoing.price.CandleUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.price.CandleRepository;
 import com.pis.cryptoexchange.interfaces.outgoing.price.MarketDataClient;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -26,10 +28,12 @@ class CandleService implements CandleUseCase {
 	private final MarketDataClient marketDataClient;
 	private final PriceHistoryProperties properties;
 	private final Clock clock;
+	private final MeterRegistry meterRegistry;
 
 	@Override
 	public void save(final Candle candle) {
 		candleRepository.saveAll(List.of(candle));
+		recordSavedCandles(candle.symbol(), "stream", 1);
 	}
 
 	@Override
@@ -52,6 +56,9 @@ class CandleService implements CandleUseCase {
 			}
 			from = page.getLast().openTime().plus(MINUTE);
 		}
+		if (saved > 0) {
+			recordSavedCandles(symbol, "backfill", saved);
+		}
 		log.info("Backfilled {} candles for {}", saved, symbol);
 	}
 
@@ -59,6 +66,14 @@ class CandleService implements CandleUseCase {
 	public List<Candle> findHistory(final String symbol, final HistoryRange range) {
 		final var from = truncate(clock.instant().minus(range.period()), range.candleSize());
 		return candleRepository.findCandles(symbol, from, range.candleSize());
+	}
+
+	private void recordSavedCandles(final String symbol, final String source, final int count) {
+		Counter.builder("cryptoexchange.candles.saved")
+				.description("Total number of price candles saved")
+				.tags("symbol", symbol, "source", source)
+				.register(meterRegistry)
+				.increment(count);
 	}
 
 	private static Instant truncate(final Instant time, final Duration step) {

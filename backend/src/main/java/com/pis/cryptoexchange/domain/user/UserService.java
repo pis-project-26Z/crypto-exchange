@@ -11,6 +11,8 @@ import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 import com.pis.cryptoexchange.interfaces.ingoing.user.UserUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.user.UserRepository;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -20,6 +22,7 @@ class UserService implements UserUseCase {
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final PortfolioUseCase portfolioUseCase;
+	private final MeterRegistry meterRegistry;
 
 	@Override
 	@Transactional
@@ -30,6 +33,10 @@ class UserService implements UserUseCase {
 		}
 		final var user = userRepository.create(normalizedEmail, passwordEncoder.encode(password));
 		portfolioUseCase.open(user.id());
+		Counter.builder("cryptoexchange.users.registrations")
+				.description("Total number of registered users")
+				.register(meterRegistry)
+				.increment();
 		return user;
 	}
 
