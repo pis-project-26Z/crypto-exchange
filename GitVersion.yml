@@ -1,0 +1,18 @@
+# Versions of the whole repository (backend, frontend, images) from git, see README
+workflow: GitHubFlow/v1
+calculation:
+  # Versions change only through release branches and tags, never through commit messages
+  commit-message-incrementing: Disabled
+  branches:
+    # Every commit on main is a numbered snapshot of the next minor version: 1.7.0-alpha.5
+    main:
+      increment: Minor
+      label: alpha
+      mode: ContinuousDelivery
+    # release/1.6: the tag v1.6.0 is the release, later fixes are candidates for the next patch: 1.6.1-rc.2
+    release:
+      regex: ^release/(?<BranchName>.+)$
+      label: rc
+      mode: ContinuousDelivery
+      prevent-increment:
+        when-current-commit-tagged: true
