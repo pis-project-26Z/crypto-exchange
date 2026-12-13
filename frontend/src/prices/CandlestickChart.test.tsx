@@ -63,4 +63,43 @@ describe('CandlestickChart', () => {
       expect(rect.getAttribute('height')).not.toBe('NaN')
     }
   })
+
+  it('draws clustered trade markers and lists trades in the hover tooltip', () => {
+    const trades = [
+      {
+        id: 10,
+        symbol: 'BTCUSDT',
+        side: 'BUY' as const,
+        quantity: 0.1,
+        price: 101,
+        value: 10.1,
+        fee: 0.01,
+        realizedProfit: null,
+        executedAt: new Date(90_000).toISOString(),
+      },
+      {
+        id: 11,
+        symbol: 'BTCUSDT',
+        side: 'BUY' as const,
+        quantity: 0.2,
+        price: 101.1,
+        value: 20.22,
+        fee: 0.02,
+        realizedProfit: null,
+        executedAt: new Date(91_000).toISOString(),
+      },
+    ]
+    render(<CandlestickChart candles={candles} trades={trades} label="Bitcoin (BTC)" unit="BTC" />)
+
+    const cluster = screen.getByRole('button', { name: '2 trades' })
+    expect(cluster.textContent).toContain('×2')
+
+    fireEvent.focus(cluster)
+    const tooltip = screen.getByTestId('trade-tooltip').textContent ?? ''
+    expect(tooltip).toContain('0.1 BTC @ $101.00')
+    expect(tooltip).toContain('0.2 BTC @ $101.10')
+
+    fireEvent.blur(cluster)
+    expect(screen.queryByTestId('trade-tooltip')).toBeNull()
+  })
 })

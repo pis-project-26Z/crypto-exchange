@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { HistoryRange } from './api/prices'
-import type { Portfolio } from './api/portfolio'
+import type { Portfolio, Trade } from './api/portfolio'
 import { Change } from './portfolio/Change'
 import { TradeForm } from './portfolio/TradeForm'
 import { valuePortfolio } from './portfolio/valuation'
@@ -16,6 +16,7 @@ type Props = {
   symbol: string
   livePoints: PricePoint[]
   portfolio: Portfolio | null
+  trades?: Trade[]
   onTraded: () => void
 }
 
@@ -27,7 +28,7 @@ const RANGE_WORDS: Record<HistoryRange, string> = {
   WEEK: 'in the last 7 days',
 }
 
-export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
+export function MarketView({ symbol, livePoints, portfolio, trades = [], onTraded }: Props) {
   const [range, setRange] = useState<HistoryRange>('HOUR')
   const [chartType, setChartType] = useState<ChartType>('line')
   const candles = useHistory(symbol, range)
@@ -113,6 +114,7 @@ export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
             unit={base}
             formatX={formatX}
             averageBuyPrice={averageBuyPrice}
+            trades={trades}
           />
         ) : (
           <LineChart
@@ -122,6 +124,7 @@ export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
             unit={base}
             formatX={formatX}
             averageBuyPrice={averageBuyPrice}
+            trades={trades}
           />
         )}
       </section>

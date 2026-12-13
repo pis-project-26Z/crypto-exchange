@@ -51,14 +51,36 @@ describe('MarketView', () => {
       { openTime: '2026-12-04T12:00:00Z', open: 100, high: 105, low: 98, close: 104, volume: 10 },
       { openTime: '2026-12-04T12:01:00Z', open: 104, high: 106, low: 101, close: 102, volume: 5 },
     ])
-    const { container } = render(<MarketView symbol="BTCUSDT" livePoints={[]} portfolio={null} onTraded={vi.fn()} />)
+    const { container } = render(
+      <MarketView
+        symbol="BTCUSDT"
+        livePoints={[]}
+        portfolio={null}
+        trades={[
+          {
+            id: 1,
+            symbol: 'BTCUSDT',
+            side: 'BUY',
+            quantity: 0.25,
+            price: 103,
+            value: 25.75,
+            fee: 0.03,
+            realizedProfit: null,
+            executedAt: '2026-12-04T12:01:20Z',
+          },
+        ]}
+        onTraded={vi.fn()}
+      />,
+    )
 
     await waitFor(() => expect(container.querySelector('path.line')).not.toBeNull())
+    expect(screen.getByRole('button', { name: 'Buy 0.25 BTC at $103.00' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Candles' }))
 
     expect(screen.getByRole('button', { name: 'Candles' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId('candles-layer')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Buy 0.25 BTC at $103.00' })).toBeTruthy()
     expect(container.querySelector('path.line')).toBeNull()
   })
 })

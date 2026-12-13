@@ -1,8 +1,11 @@
 import { useState, type PointerEvent } from 'react'
+import type { Trade } from '../api/portfolio'
 import { AvgPriceLine } from './AvgPriceLine'
 import { computeYAxis, MARGIN, nearestIndexBy, splitPlotLayout, useChartSize } from './chartGeometry'
 import { formatPrice, formatTime, formatVolume } from './format'
 import type { ChartCandle } from './history'
+import { buildTradeMarkers } from './tradeMarkers'
+import { TradeMarkers, TradeMarkerTooltip } from './TradeMarkers'
 import { VolumeBars } from './VolumeBars'
 
 type Props = {
@@ -11,12 +14,21 @@ type Props = {
   unit: string
   formatX?: (time: number) => string
   averageBuyPrice?: number
+  trades?: Trade[]
 }
 
-export function CandlestickChart({ candles, label, unit, formatX = formatTime, averageBuyPrice }: Props) {
+export function CandlestickChart({
+  candles,
+  label,
+  unit,
+  formatX = formatTime,
+  averageBuyPrice,
+  trades = [],
+}: Props) {
   const { containerRef, width, height } = useChartSize()
   // Store the candle open time so the hover tooltip stays anchored as new ticks arrive
   const [hoveredTime, setHoveredTime] = useState<number | null>(null)
+  const [hoveredMarkerId, setHoveredMarkerId] = useState<string | null>(null)
 
   if (candles.length < 2) {
     return (
@@ -58,6 +70,16 @@ export function CandlestickChart({ candles, label, unit, formatX = formatTime, a
 
   const hoveredCandle =
     hoveredTime === null ? null : (candles.find((candle) => candle.time === hoveredTime) ?? null)
+  const markers = buildTradeMarkers({
+    trades,
+    firstTime,
+    lastTime,
+    x: xTime,
+    y,
+    minY: priceTop + 8,
+    maxY: priceTop + priceHeight - 8,
+  })
+  const hoveredMarker = hoveredMarkerId === null ? null : (markers.find((marker) => marker.id === hoveredMarkerId) ?? null)
 
   return (
     <div className="chart" ref={containerRef}>
@@ -81,7 +103,7 @@ export function CandlestickChart({ candles, label, unit, formatX = formatTime, a
             {formatX(tick)}
           </text>
         ))}
-        {hoveredCandle && (
+        {!hoveredMarker && hoveredCandle && (
           <line
             className="crosshair"
             x1={xCandle(hoveredCandle)}
@@ -141,44 +163,54 @@ export function CandlestickChart({ candles, label, unit, formatX = formatTime, a
           onPointerLeave={() => setHoveredTime(null)}
           data-testid="chart-hit-area"
         />
+        <TradeMarkers
+          markers={markers}
+          unit={unit}
+          hoveredId={hoveredMarker?.id ?? null}
+          onHover={(cluster) => setHoveredMarkerId(cluster?.id ?? null)}
+        />
       </svg>
-      {hoveredCandle && (
-        <div
-          className="tooltip ohlc-tooltip"
-          style={{
-            left: Math.min(Math.max(xCandle(hoveredCandle) - 90, 0), Math.max(width - 210, 0)),
-          }}
-        >
-          <span className="muted">{formatX(hoveredCandle.time)}</span>
-          <dl className="ohlc-grid">
-            <div>
-              <dt>O</dt>
-              <dd>{formatPrice(hoveredCandle.open)}</dd>
-            </div>
-            <div>
-              <dt>H</dt>
-              <dd>{formatPrice(hoveredCandle.high)}</dd>
-            </div>
-            <div>
-              <dt>L</dt>
-              <dd>{formatPrice(hoveredCandle.low)}</dd>
-            </div>
-            <div>
-              <dt>C</dt>
-              <dd className={hoveredCandle.close >= hoveredCandle.open ? 'up' : 'down'}>
-                {formatPrice(hoveredCandle.close)}
-              </dd>
-            </div>
-            {hoveredCandle.volume !== null && (
-              <div className="ohlc-vol">
-                <dt>Vol</dt>
-                <dd>
-                  {formatVolume(hoveredCandle.volume)} {unit}
+      {hoveredMarker ? (
+        <TradeMarkerTooltip cluster={hoveredMarker} unit={unit} formatX={formatX} width={width} />
+      ) : (
+        hoveredCandle && (
+          <div
+            className="tooltip ohlc-tooltip"
+            style={{
+              left: Math.min(Math.max(xCandle(hoveredCandle) - 90, 0), Math.max(width - 210, 0)),
+            }}
+          >
+            <span className="muted">{formatX(hoveredCandle.time)}</span>
+            <dl className="ohlc-grid">
+              <div>
+                <dt>O</dt>
+                <dd>{formatPrice(hoveredCandle.open)}</dd>
+              </div>
+              <div>
+                <dt>H</dt>
+                <dd>{formatPrice(hoveredCandle.high)}</dd>
+              </div>
+              <div>
+                <dt>L</dt>
+                <dd>{formatPrice(hoveredCandle.low)}</dd>
+              </div>
+              <div>
+                <dt>C</dt>
+                <dd className={hoveredCandle.close >= hoveredCandle.open ? 'up' : 'down'}>
+                  {formatPrice(hoveredCandle.close)}
                 </dd>
               </div>
-            )}
-          </dl>
-        </div>
+              {hoveredCandle.volume !== null && (
+                <div className="ohlc-vol">
+                  <dt>Vol</dt>
+                  <dd>
+                    {formatVolume(hoveredCandle.volume)} {unit}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )
       )}
     </div>
   )

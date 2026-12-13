@@ -490,6 +490,78 @@ button:disabled {
   opacity: 0.72;
 }
 
+.chart .trade-marker {
+  cursor: pointer;
+}
+
+.chart .trade-hit {
+  fill: transparent;
+}
+
+.chart .trade-halo {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0.45;
+}
+
+.chart .trade-shape {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.chart .trade-marker.buy .trade-shape {
+  fill: var(--up);
+}
+
+.chart .trade-marker.sell .trade-shape {
+  fill: var(--down);
+}
+
+.chart .trade-marker.mixed .trade-shape {
+  fill: var(--pen);
+}
+
+.chart .trade-count {
+  fill: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.trade-tooltip {
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+.trade-tooltip-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.trade-tooltip-row + .trade-tooltip-row {
+  padding-top: 5px;
+  border-top: 1px solid var(--rule);
+}
+
+.trade-tooltip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trade-tooltip-head strong {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.trade-tooltip-profit {
+  font-size: 11px;
+}
+
 .tooltip {
   position: absolute;
   top: 0;

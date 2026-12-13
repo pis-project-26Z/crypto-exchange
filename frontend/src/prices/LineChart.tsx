@@ -1,8 +1,11 @@
 import { useState, type PointerEvent } from 'react'
+import type { Trade } from '../api/portfolio'
 import { AvgPriceLine } from './AvgPriceLine'
 import { computeYAxis, MARGIN, nearestIndexBy, splitPlotLayout, useChartSize } from './chartGeometry'
 import { formatPrice, formatTime, formatVolume } from './format'
 import type { ChartCandle } from './history'
+import { buildTradeMarkers } from './tradeMarkers'
+import { TradeMarkers, TradeMarkerTooltip } from './TradeMarkers'
 import type { PricePoint } from './usePriceStream'
 import { VolumeBars } from './VolumeBars'
 
@@ -13,12 +16,22 @@ type Props = {
   formatX?: (time: number) => string
   candles?: ChartCandle[]
   averageBuyPrice?: number
+  trades?: Trade[]
 }
 
-export function LineChart({ points, label, unit, formatX = formatTime, candles = [], averageBuyPrice }: Props) {
+export function LineChart({
+  points,
+  label,
+  unit,
+  formatX = formatTime,
+  candles = [],
+  averageBuyPrice,
+  trades = [],
+}: Props) {
   const { containerRef, width, height } = useChartSize()
   // The hovered time, not the point index, so the tooltip stays on its point while new points arrive
   const [hoveredTime, setHoveredTime] = useState<number | null>(null)
+  const [hoveredMarkerId, setHoveredMarkerId] = useState<string | null>(null)
 
   if (points.length < 2) {
     return (
@@ -60,6 +73,16 @@ export function LineChart({ points, label, unit, formatX = formatTime, candles =
     hoveredPoint === null || !hasVolume
       ? null
       : (candles.find((candle) => hoveredPoint.time >= candle.time && hoveredPoint.time <= candle.closeTime) ?? null)
+  const markers = buildTradeMarkers({
+    trades,
+    firstTime,
+    lastTime,
+    x,
+    y,
+    minY: priceTop + 8,
+    maxY: priceTop + priceHeight - 8,
+  })
+  const hoveredMarker = hoveredMarkerId === null ? null : (markers.find((marker) => marker.id === hoveredMarkerId) ?? null)
   const candleDuration = candles.length > 0 ? candles[0].closeTime - candles[0].time : 60_000
   const volumeBarWidth = Math.max(2, Math.min(14, (candleDuration / timeSpan) * plotWidth * 0.7))
 
@@ -115,7 +138,7 @@ export function LineChart({ points, label, unit, formatX = formatTime, candles =
             hoveredTime={hoveredCandle?.time ?? null}
           />
         )}
-        {hoveredPoint && (
+        {!hoveredMarker && hoveredPoint && (
           <g>
             <line
               className="crosshair"
@@ -137,23 +160,33 @@ export function LineChart({ points, label, unit, formatX = formatTime, candles =
           onPointerLeave={() => setHoveredTime(null)}
           data-testid="chart-hit-area"
         />
+        <TradeMarkers
+          markers={markers}
+          unit={unit}
+          hoveredId={hoveredMarker?.id ?? null}
+          onHover={(cluster) => setHoveredMarkerId(cluster?.id ?? null)}
+        />
       </svg>
-      {hoveredPoint && (
-        <div
-          className="tooltip"
-          style={{
-            left: Math.min(Math.max(x(hoveredPoint.time) - 60, 0), Math.max(width - 140, 0)),
-          }}
-        >
-          <span className="muted">{formatX(hoveredPoint.time)}</span>
-          <strong>{formatPrice(hoveredPoint.price)}</strong>
-          {hoveredCandle && hoveredCandle.volume !== null && (
-            <span className="muted">
-              Vol {formatVolume(hoveredCandle.volume)}
-              {unit ? ` ${unit}` : ''}
-            </span>
-          )}
-        </div>
+      {hoveredMarker ? (
+        <TradeMarkerTooltip cluster={hoveredMarker} unit={unit} formatX={formatX} width={width} />
+      ) : (
+        hoveredPoint && (
+          <div
+            className="tooltip"
+            style={{
+              left: Math.min(Math.max(x(hoveredPoint.time) - 60, 0), Math.max(width - 140, 0)),
+            }}
+          >
+            <span className="muted">{formatX(hoveredPoint.time)}</span>
+            <strong>{formatPrice(hoveredPoint.price)}</strong>
+            {hoveredCandle && hoveredCandle.volume !== null && (
+              <span className="muted">
+                Vol {formatVolume(hoveredCandle.volume)}
+                {unit ? ` ${unit}` : ''}
+              </span>
+            )}
+          </div>
+        )
       )}
     </div>
   )
