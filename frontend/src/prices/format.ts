@@ -47,6 +47,10 @@ export function formatVolume(volume: number): string {
   return regularVolumeFormat.format(volume)
 }
 
+export function formatQuantity(quantity: number): string {
+  return quantity.toLocaleString('en-US', { maximumFractionDigits: 8 })
+}
+
 const percentFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function formatPercent(percent: number): string {
