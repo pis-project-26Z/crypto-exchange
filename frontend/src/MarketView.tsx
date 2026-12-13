@@ -4,8 +4,9 @@ import type { Portfolio } from './api/portfolio'
 import { Change } from './portfolio/Change'
 import { TradeForm } from './portfolio/TradeForm'
 import { valuePortfolio } from './portfolio/valuation'
-import { baseAsset, displayName, formatPrice, formatShortDateTime, formatTime } from './prices/format'
-import { chartPoints, RANGES } from './prices/history'
+import { CandlestickChart } from './prices/CandlestickChart'
+import { baseAsset, displayName, formatPrice, formatShortDateTime, formatTime, formatVolume } from './prices/format'
+import { chartCandles, chartPoints, RANGES, rangeStats } from './prices/history'
 import { LineChart } from './prices/LineChart'
 import { TickerNumber } from './prices/TickerNumber'
 import { useHistory } from './prices/useHistory'
@@ -18,6 +19,8 @@ type Props = {
   onTraded: () => void
 }
 
+type ChartType = 'line' | 'candles'
+
 const RANGE_WORDS: Record<HistoryRange, string> = {
   HOUR: 'in the last hour',
   DAY: 'in the last 24 hours',
@@ -26,8 +29,11 @@ const RANGE_WORDS: Record<HistoryRange, string> = {
 
 export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
   const [range, setRange] = useState<HistoryRange>('HOUR')
+  const [chartType, setChartType] = useState<ChartType>('line')
   const candles = useHistory(symbol, range)
   const points = chartPoints(candles, livePoints, range)
+  const plottedCandles = chartCandles(candles, livePoints, range)
+  const stats = rangeStats(candles, livePoints, range)
   const base = baseAsset(symbol)
   const name = displayName(symbol).replace(` (${base})`, '')
   const latest = livePoints.at(-1)?.price
@@ -38,6 +44,8 @@ export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
     valuePortfolio(portfolio, latest === undefined ? {} : { [symbol]: latest }).holdings.find(
       (row) => row.holding.symbol === symbol,
     )
+  const averageBuyPrice = position?.holding.averagePrice
+  const formatX = range === 'HOUR' ? formatTime : formatShortDateTime
 
   return (
     <div className="market">
@@ -54,25 +62,68 @@ export function MarketView({ symbol, livePoints, portfolio, onTraded }: Props) {
                 <span className="muted">{RANGE_WORDS[range]}</span>
               </p>
             )}
+            {stats && (
+              <dl className="market-stats" aria-label="Range statistics">
+                <div>
+                  <dt>High</dt>
+                  <dd>{formatPrice(stats.high)}</dd>
+                </div>
+                <div>
+                  <dt>Low</dt>
+                  <dd>{formatPrice(stats.low)}</dd>
+                </div>
+                {stats.volume > 0 && (
+                  <div>
+                    <dt>Volume</dt>
+                    <dd>
+                      {formatVolume(stats.volume)} {base}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
           </div>
-          <div className="segmented" role="group" aria-label="Chart range">
-            {RANGES.map((option) => (
-              <button
-                key={option.range}
-                type="button"
-                aria-pressed={range === option.range}
-                onClick={() => setRange(option.range)}
-              >
-                {option.label}
+          <div className="chart-controls">
+            <div className="segmented" role="group" aria-label="Chart type">
+              <button type="button" aria-pressed={chartType === 'line'} onClick={() => setChartType('line')}>
+                Line
               </button>
-            ))}
+              <button type="button" aria-pressed={chartType === 'candles'} onClick={() => setChartType('candles')}>
+                Candles
+              </button>
+            </div>
+            <div className="segmented" role="group" aria-label="Chart range">
+              {RANGES.map((option) => (
+                <button
+                  key={option.range}
+                  type="button"
+                  aria-pressed={range === option.range}
+                  onClick={() => setRange(option.range)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-        <LineChart
-          points={points}
-          label={displayName(symbol)}
-          formatX={range === 'HOUR' ? formatTime : formatShortDateTime}
-        />
+        {chartType === 'candles' ? (
+          <CandlestickChart
+            candles={plottedCandles}
+            label={displayName(symbol)}
+            unit={base}
+            formatX={formatX}
+            averageBuyPrice={averageBuyPrice}
+          />
+        ) : (
+          <LineChart
+            points={points}
+            candles={plottedCandles}
+            label={displayName(symbol)}
+            unit={base}
+            formatX={formatX}
+            averageBuyPrice={averageBuyPrice}
+          />
+        )}
       </section>
       <aside className="ticket" aria-label="Order ticket">
         <h2>Trade {base}</h2>
