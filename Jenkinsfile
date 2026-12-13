@@ -9,37 +9,37 @@ pipeline {
     }
 
     parameters {
-        booleanParam(name: 'RELEASE_PATCH', defaultValue: false,
-            description: 'Only on release/X.Y: tag the next patch version (vX.Y.Z), publish it and deploy it to prod')
+        choice(name: 'RELEASE', choices: ['none', 'minor', 'major', 'patch'],
+            description: 'minor or major on main: tag the release and create its release/X.Y branch, which deploys to prod. patch on release/X.Y: tag the next patch and deploy it to prod.')
+    }
+
+    environment {
+        GITVERSION_IMAGE = 'gittools/gitversion:7.0.1'
     }
 
     stages {
-        // One version for the whole build (see README): a tagged commit is a release and goes to prod,
+        // One version for the whole build (see README and GitVersion.yml): a tagged commit is a release and goes to prod,
         // main is a snapshot for dev, everything else is only built and tested
         stage('Version') {
             options {
                 timeout(time: 10, unit: 'MINUTES')
             }
-            // The agent itself has git and a JDK; the build containers have no git
+            // The agent itself has git, ssh and docker
             agent any
             steps {
-                sh 'git fetch --quiet --tags origin'
+                sh "git fetch --quiet --tags origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*'"
                 script {
-                    if (params.RELEASE_PATCH && env.BRANCH_NAME ==~ /release\/\d+\.\d+/) {
+                    if (params.RELEASE && params.RELEASE != 'none') {
                         withCredentials([sshUserPrivateKey(credentialsId: 'app-repo-release-key', keyFileVariable: 'RELEASE_KEY')]) {
-                            sh '''
-                                export GIT_SSH_COMMAND="ssh -i $RELEASE_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$WORKSPACE@tmp/known_hosts"
-                                git remote set-url --push origin git@github.com:pis-project-26Z/crypto-exchange.git
-                                git config user.name 'Jenkins'
-                                git config user.email 'jenkins@pis06'
-                                cd backend && ./gradlew --no-daemon --quiet createPatchRelease
-                            '''
+                            sh 'sh scripts/release.sh'
                         }
                     }
-                    env.APP_VERSION = sh(script: 'cd backend && ./gradlew --no-daemon --quiet printVersion', returnStdout: true).trim()
-                    env.DEPLOY_TO = !env.APP_VERSION.contains('SNAPSHOT') ? 'prod' : (env.BRANCH_NAME == 'main' ? 'dev' : '')
+                    env.APP_VERSION = sh(script: 'sh scripts/gitversion.sh SemVer', returnStdout: true).trim()
+                    // A release made from main is deployed by the build of its new release branch
+                    def releasedFromMain = params.RELEASE in ['minor', 'major']
+                    env.DEPLOY_TO = releasedFromMain ? '' : (!env.APP_VERSION.contains('-') ? 'prod' : (env.BRANCH_NAME == 'main' ? 'dev' : ''))
                     currentBuild.displayName = "#${env.BUILD_NUMBER} ${env.APP_VERSION}"
-                    currentBuild.description = env.DEPLOY_TO ? "deploys to ${env.DEPLOY_TO}" : 'build only'
+                    currentBuild.description = releasedFromMain ? "released ${env.APP_VERSION}" : (env.DEPLOY_TO ? "deploys to ${env.DEPLOY_TO}" : 'build only')
                 }
             }
         }
