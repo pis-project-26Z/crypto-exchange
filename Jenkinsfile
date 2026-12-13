@@ -177,29 +177,44 @@ pipeline {
                         '''
                     }
                 }
-                stage('Deploy') {
-                    environment {
-                        DB_PASSWORD = credentials('crypto-exchange-db-password')
-                    }
-                    steps {
-                        sh '''
-                            export IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
-                            docker compose --file deploy/compose.yaml pull
-                            docker compose --file deploy/compose.yaml up --detach --wait --wait-timeout 300
-                        '''
-                    }
-                }
-                stage('Deploy Monitoring') {
-                    environment {
-                        GRAFANA_ADMIN_PASSWORD = credentials('crypto-exchange-grafana-password')
-                        DISCORD_WEBHOOK_URL = credentials('crypto-exchange-discord-webhook')
-                    }
-                    steps {
-                        sh '''
-                            docker compose --file monitoring/compose.yaml pull
-                            docker compose --file monitoring/compose.yaml up --detach --force-recreate --remove-orphans
-                        '''
-                    }
+            }
+        }
+
+        // GitOps: the infrastructure repository decides what runs on the VM, so a new version is a commit there.
+        // Its pipeline then deploys it. The deploy key is the only actor allowed to push there without review.
+        stage('Release') {
+            when {
+                branch 'main'
+            }
+            options {
+                timeout(time: 5, unit: 'MINUTES')
+            }
+            // The agent itself has git and ssh, which the docker:cli image lacks
+            agent any
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'infra-repo-deploy-key', keyFileVariable: 'DEPLOY_KEY')]) {
+                    sh '''
+                        IMAGE_TAG=$(echo "$GIT_COMMIT" | cut -c1-7)
+                        export GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$WORKSPACE/.known_hosts"
+                        rm -rf infra
+                        git clone --quiet git@github.com:pis-project-26Z/crypto-exchange-infra.git infra
+                        cd infra
+                        git config user.name 'Jenkins'
+                        git config user.email 'jenkins@pis06'
+                        echo "IMAGE_TAG=$IMAGE_TAG" > apps/crypto-exchange/version.env
+                        if git diff --quiet; then
+                            echo "The infrastructure repository already runs $IMAGE_TAG"
+                            exit 0
+                        fi
+                        git commit --quiet --all --message "[deploy]: crypto-exchange $IMAGE_TAG"
+                        # Someone may have changed the infrastructure repository meanwhile; put this commit on top and retry
+                        for attempt in 1 2 3; do
+                            git push --quiet origin HEAD:main && exit 0
+                            git pull --quiet --rebase origin main
+                        done
+                        echo "Could not push the new version to the infrastructure repository"
+                        exit 1
+                    '''
                 }
             }
         }
