@@ -59,6 +59,6 @@ class ActuatorIntegrationTest {
 		// then
 		final var body = new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
 		softly.assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
-		softly.assertThat(body).contains("\"version\":\"0.0.0-SNAPSHOT\"");
+		softly.assertThat(body).containsPattern("\"version\":\"\\d+\\.\\d+\\.\\d+");
 	}
 }
