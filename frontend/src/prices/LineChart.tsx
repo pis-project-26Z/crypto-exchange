@@ -1,59 +1,24 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { formatPrice, formatTime } from './format'
+import { useState, type PointerEvent } from 'react'
+import { AvgPriceLine } from './AvgPriceLine'
+import { computeYAxis, MARGIN, nearestIndexBy, splitPlotLayout, useChartSize } from './chartGeometry'
+import { formatPrice, formatTime, formatVolume } from './format'
+import type { ChartCandle } from './history'
 import type { PricePoint } from './usePriceStream'
-
-const MARGIN = { top: 12, right: 92, bottom: 26, left: 0 }
-const Y_TICKS = 4
+import { VolumeBars } from './VolumeBars'
 
 type Props = {
   points: PricePoint[]
   label: string
+  unit?: string
   formatX?: (time: number) => string
+  candles?: ChartCandle[]
+  averageBuyPrice?: number
 }
 
-function niceStep(range: number, count: number): number {
-  const rough = range / count
-  const magnitude = 10 ** Math.floor(Math.log10(rough))
-  const normalized = rough / magnitude
-  const nice = normalized < 1.5 ? 1 : normalized < 3 ? 2 : normalized < 7 ? 5 : 10
-  return nice * magnitude
-}
-
-function nearestIndex(points: PricePoint[], time: number): number {
-  let low = 0
-  let high = points.length - 1
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2)
-    if (points[middle].time < time) {
-      low = middle + 1
-    } else {
-      high = middle
-    }
-  }
-  if (low > 0 && time - points[low - 1].time < points[low].time - time) {
-    return low - 1
-  }
-  return low
-}
-
-export function LineChart({ points, label, formatX = formatTime }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ width: 600, height: 300 })
-  const { width, height } = size
+export function LineChart({ points, label, unit, formatX = formatTime, candles = [], averageBuyPrice }: Props) {
+  const { containerRef, width, height } = useChartSize()
   // The hovered time, not the point index, so the tooltip stays on its point while new points arrive
   const [hoveredTime, setHoveredTime] = useState<number | null>(null)
-
-  useLayoutEffect(() => {
-    const container = containerRef.current
-    if (!container || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({ width: entry.contentRect.width, height: Math.max(entry.contentRect.height, 200) }),
-    )
-    observer.observe(container)
-    return () => observer.disconnect()
-  }, [])
 
   if (points.length < 2) {
     return (
@@ -63,27 +28,25 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
     )
   }
 
-  const plotWidth = Math.max(width - MARGIN.left - MARGIN.right, 1)
-  const plotHeight = height - MARGIN.top - MARGIN.bottom
+  const hasVolume = candles.some((candle) => candle.volume !== null && candle.volume > 0)
+  const { plotWidth, priceTop, priceHeight, volumeTop, volumeHeight, totalPlotHeight } = splitPlotLayout(
+    width,
+    height,
+    hasVolume,
+  )
+
   const firstTime = points[0].time
   const lastTime = points[points.length - 1].time
   const prices = points.map((point) => point.price)
   const low = Math.min(...prices)
   const high = Math.max(...prices)
-  // A flat line still gets some vertical room instead of a zero-height scale
-  const padding = high > low ? (high - low) * 0.1 : Math.max(high * 0.0005, 0.01)
-  const step = niceStep(high - low + 2 * padding, Y_TICKS)
-  const yMin = Math.floor((low - padding) / step) * step
-  const yMax = Math.ceil((high + padding) / step) * step
+  const { yMin, yMax, ticks: yTicks } = computeYAxis(low, high, averageBuyPrice)
 
-  const x = (time: number) => MARGIN.left + ((time - firstTime) / Math.max(lastTime - firstTime, 1)) * plotWidth
-  const y = (price: number) => MARGIN.top + (1 - (price - yMin) / (yMax - yMin)) * plotHeight
+  const timeSpan = Math.max(lastTime - firstTime, 1)
+  const x = (time: number) => MARGIN.left + ((time - firstTime) / timeSpan) * plotWidth
+  const y = (price: number) => priceTop + (1 - (price - yMin) / (yMax - yMin)) * priceHeight
 
   const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.time).toFixed(1)},${y(point.price).toFixed(1)}`).join('')
-  const yTicks: number[] = []
-  for (let tick = yMin; tick <= yMax + step / 2; tick += step) {
-    yTicks.push(tick)
-  }
   const xTicks = [firstTime, (firstTime + lastTime) / 2, lastTime]
 
   const onPointerMove = (event: PointerEvent<SVGRectElement>) => {
@@ -92,7 +55,13 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
     setHoveredTime(time)
   }
 
-  const hoveredPoint = hoveredTime === null ? null : points[nearestIndex(points, hoveredTime)]
+  const hoveredPoint = hoveredTime === null ? null : points[nearestIndexBy(points, hoveredTime, (point) => point.time)]
+  const hoveredCandle =
+    hoveredPoint === null || !hasVolume
+      ? null
+      : (candles.find((candle) => hoveredPoint.time >= candle.time && hoveredPoint.time <= candle.closeTime) ?? null)
+  const candleDuration = candles.length > 0 ? candles[0].closeTime - candles[0].time : 60_000
+  const volumeBarWidth = Math.max(2, Math.min(14, (candleDuration / timeSpan) * plotWidth * 0.7))
 
   return (
     <div className="chart" ref={containerRef}>
@@ -116,25 +85,53 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
             {formatX(tick)}
           </text>
         ))}
-        <path className="area" d={`${line}L${x(lastTime).toFixed(1)},${MARGIN.top + plotHeight}L${x(firstTime).toFixed(1)},${MARGIN.top + plotHeight}Z`} />
+        <path
+          className="area"
+          d={`${line}L${x(lastTime).toFixed(1)},${priceTop + priceHeight}L${x(firstTime).toFixed(1)},${priceTop + priceHeight}Z`}
+        />
         <path className="line" d={line} />
+        {averageBuyPrice !== undefined && (
+          <AvgPriceLine
+            averageBuyPrice={averageBuyPrice}
+            yMin={yMin}
+            yMax={yMax}
+            plotLeft={MARGIN.left}
+            plotWidth={plotWidth}
+            priceTop={priceTop}
+            priceHeight={priceHeight}
+            y={y}
+          />
+        )}
+        {hasVolume && (
+          <VolumeBars
+            candles={candles}
+            unit={unit}
+            plotLeft={MARGIN.left}
+            plotWidth={plotWidth}
+            volumeTop={volumeTop}
+            volumeHeight={volumeHeight}
+            barWidth={volumeBarWidth}
+            xForCandle={(candle) => x((candle.time + candle.closeTime) / 2)}
+            hoveredTime={hoveredCandle?.time ?? null}
+          />
+        )}
         {hoveredPoint && (
           <g>
             <line
               className="crosshair"
               x1={x(hoveredPoint.time)}
               x2={x(hoveredPoint.time)}
-              y1={MARGIN.top}
-              y2={MARGIN.top + plotHeight}
+              y1={priceTop}
+              y2={priceTop + totalPlotHeight}
             />
             <circle className="marker" cx={x(hoveredPoint.time)} cy={y(hoveredPoint.price)} r={5} />
           </g>
         )}
         <rect
           x={MARGIN.left}
-          y={MARGIN.top}
+          y={priceTop}
           width={plotWidth}
-          height={plotHeight}
+          height={totalPlotHeight}
           fill="transparent"
           onPointerMove={onPointerMove}
           onPointerLeave={() => setHoveredTime(null)}
@@ -150,6 +147,12 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
         >
           <span className="muted">{formatX(hoveredPoint.time)}</span>
           <strong>{formatPrice(hoveredPoint.price)}</strong>
+          {hoveredCandle && hoveredCandle.volume !== null && (
+            <span className="muted">
+              Vol {formatVolume(hoveredCandle.volume)}
+              {unit ? ` ${unit}` : ''}
+            </span>
+          )}
         </div>
       )}
     </div>
