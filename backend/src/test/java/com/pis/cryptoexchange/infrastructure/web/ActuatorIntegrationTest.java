@@ -50,4 +50,15 @@ class ActuatorIntegrationTest {
 		softly.assertThat(body).contains("cryptoexchange_prices_sse_clients");
 		softly.assertThat(body).contains("application=\"cryptoexchange\"");
 	}
+
+	@Test
+	void testActuatorInfo_whenBuilt_shouldExposeBuildVersion(final SoftAssertions softly) {
+		// when
+		final var result = mvc.get().uri("/actuator/info").exchange();
+
+		// then
+		final var body = new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+		softly.assertThat(result.getResponse().getStatus()).isEqualTo(HttpStatus.OK.value());
+		softly.assertThat(body).containsPattern("\"version\":\"\\d+\\.\\d+\\.\\d+");
+	}
 }

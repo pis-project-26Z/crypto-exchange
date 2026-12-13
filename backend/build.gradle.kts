@@ -12,7 +12,8 @@ plugins {
 }
 
 group = "com.pis"
-version = "0.0.1-SNAPSHOT"
+// The pipeline sets APP_VERSION from GitVersion (see README)
+version = providers.environmentVariable("APP_VERSION").getOrElse("0.0.0-SNAPSHOT")
 
 java {
 	toolchain {
@@ -88,6 +89,10 @@ dependencies {
 // A fixed name, so the Docker image does not depend on the project version
 tasks.bootJar {
 	archiveFileName = "cryptoexchange.jar"
+}
+
+springBoot {
+	buildInfo()
 }
 
 tasks.bootRun {
