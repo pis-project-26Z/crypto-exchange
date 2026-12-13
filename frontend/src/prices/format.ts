@@ -24,6 +24,29 @@ export function formatPrice(price: number): string {
   return priceFormat.format(price)
 }
 
+const compactVolumeFormat = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 2,
+})
+
+const smallVolumeFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 4,
+})
+
+const regularVolumeFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+})
+
+export function formatVolume(volume: number): string {
+  if (volume >= 1000) {
+    return compactVolumeFormat.format(volume)
+  }
+  if (volume < 1) {
+    return smallVolumeFormat.format(volume)
+  }
+  return regularVolumeFormat.format(volume)
+}
+
 const percentFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function formatPercent(percent: number): string {
