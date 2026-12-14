@@ -6,8 +6,18 @@ import { FakeEventSource } from './test/FakeEventSource'
 
 vi.mock('./api/auth', () => ({ fetchCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), register: vi.fn() }))
 vi.mock('./api/prices', () => ({ fetchHistory: vi.fn().mockResolvedValue([]) }))
+vi.mock('./api/orders', () => ({
+  fetchOrders: vi.fn().mockResolvedValue([]),
+  createOrder: vi.fn(),
+  cancelOrder: vi.fn(),
+}))
+vi.mock('./api/alerts', () => ({
+  fetchAlerts: vi.fn().mockResolvedValue([]),
+  createAlert: vi.fn(),
+  deleteAlert: vi.fn(),
+}))
 vi.mock('./api/portfolio', () => ({
-  fetchPortfolio: vi.fn().mockResolvedValue({ cash: 90000, holdings: [{ symbol: 'BTCUSDT', quantity: 0.1, averagePrice: 60000 }] }),
+  fetchPortfolio: vi.fn().mockResolvedValue({ cash: 90000, reservedCash: 0, holdings: [{ symbol: 'BTCUSDT', quantity: 0.1, reservedQuantity: 0, averagePrice: 60000 }] }),
   fetchTrades: vi.fn().mockResolvedValue([]),
   createTrade: vi.fn(),
   TradeError: class extends Error {},
@@ -15,8 +25,10 @@ vi.mock('./api/portfolio', () => ({
 
 // React may show the page before it runs the effect that opens the stream, so wait for the stream first
 async function emitPrices() {
-  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
-  const stream = FakeEventSource.instances[0]
+  await waitFor(() =>
+    expect(FakeEventSource.instances.some((instance) => instance.url === '/api/prices/stream')).toBe(true),
+  )
+  const stream = FakeEventSource.instances.find((instance) => instance.url === '/api/prices/stream')!
   act(() => {
     stream.onopen?.()
     stream.emit('price', { symbol: 'BTCUSDT', price: 61000, time: '2026-12-04T12:00:00Z' })
@@ -90,6 +102,48 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
-    expect(FakeEventSource.instances[0].closed).toBe(true)
+    expect(FakeEventSource.instances.every((instance) => instance.closed)).toBe(true)
+  })
+
+  it('shows toast notifications when an order fills or a price alert triggers', async () => {
+    vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
+    render(<App />)
+    await screen.findByText('dev@example.com')
+
+    await waitFor(() =>
+      expect(FakeEventSource.instances.some((instance) => instance.url === '/api/notifications/stream')).toBe(true),
+    )
+    const notifications = FakeEventSource.instances.find((instance) => instance.url === '/api/notifications/stream')!
+
+    act(() => {
+      notifications.emit('order_filled', {
+        orderId: 4,
+        tradeId: 10,
+        symbol: 'BTCUSDT',
+        orderType: 'OCO',
+        trigger: 'TAKE_PROFIT',
+        side: 'SELL',
+        quantity: 0.1,
+        price: 65000,
+        realizedProfit: 493.5,
+        time: '2026-12-04T12:05:00Z',
+      })
+      notifications.emit('price_alert', {
+        alertId: 2,
+        symbol: 'SOLUSDT',
+        condition: 'BELOW',
+        targetPrice: 150,
+        triggeredPrice: 149.5,
+        time: '2026-12-04T12:06:00Z',
+      })
+    })
+
+    expect(screen.getByText('Take-Profit filled (OCO)')).toBeTruthy()
+    expect(screen.getByText('Sold 0.1 BTC at $65,000.00')).toBeTruthy()
+    expect(screen.getByText('Price alert: SOL')).toBeTruthy()
+    expect(screen.getByText('SOL reached $149.50 (≤ $150.00)')).toBeTruthy()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss notification' })[0])
+    expect(screen.queryByText('Take-Profit filled (OCO)')).toBeNull()
   })
 })

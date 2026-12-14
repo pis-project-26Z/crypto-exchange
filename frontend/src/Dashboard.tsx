@@ -1,5 +1,9 @@
+import { useCallback, useState } from 'react'
 import type { User } from './api/auth'
 import { MarketView } from './MarketView'
+import { ToastStack } from './notifications/ToastStack'
+import { useNotifications } from './notifications/useNotifications'
+import { useOrdersAndAlerts } from './orders/useOrdersAndAlerts'
 import { PortfolioView } from './portfolio/PortfolioView'
 import { usePortfolio } from './portfolio/usePortfolio'
 import { valuePortfolio } from './portfolio/valuation'
@@ -15,8 +19,43 @@ type Props = {
 
 export function Dashboard({ user, onLogout }: Props) {
   const { series, connected } = usePriceStream()
-  const { portfolio, trades, reload } = usePortfolio()
+  const { portfolio, trades, reload: reloadPortfolio } = usePortfolio()
+  const { orders, alerts, reload: reloadOrdersAndAlerts } = useOrdersAndAlerts()
+  const [browserNotifications, setBrowserNotifications] = useState(
+    () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
+  )
   const [route, navigate] = useHashRoute()
+
+  const reloadAll = useCallback(() => {
+    reloadPortfolio()
+    reloadOrdersAndAlerts()
+  }, [reloadPortfolio, reloadOrdersAndAlerts])
+
+  const { toasts, dismiss } = useNotifications({
+    onOrderFilled: reloadAll,
+    onPriceAlert: reloadOrdersAndAlerts,
+    browserNotifications,
+  })
+
+  const toggleBrowserNotifications = useCallback(() => {
+    if (browserNotifications) {
+      setBrowserNotifications(false)
+      return
+    }
+    if (typeof Notification === 'undefined') {
+      return
+    }
+    if (Notification.permission === 'granted') {
+      setBrowserNotifications(true)
+    } else if (Notification.permission !== 'denied') {
+      void Notification.requestPermission().then((permission) => {
+        if (permission === 'granted') {
+          setBrowserNotifications(true)
+        }
+      })
+    }
+  }, [browserNotifications])
+
   const symbols = Object.keys(series).sort((a, b) => a.localeCompare(b))
   const latestPrices = Object.fromEntries(
     symbols.flatMap((symbol) => {
@@ -79,11 +118,16 @@ export function Dashboard({ user, onLogout }: Props) {
           symbol={selectedSymbol}
           livePoints={series[selectedSymbol]}
           portfolio={portfolio}
-          onTraded={reload}
+          orders={orders.filter((order) => order.symbol === selectedSymbol)}
+          alerts={alerts.filter((alert) => alert.symbol === selectedSymbol)}
+          browserNotifications={browserNotifications}
+          onToggleBrowserNotifications={toggleBrowserNotifications}
+          onTraded={reloadAll}
         />
       ) : (
         <p className="empty">Waiting for the first prices…</p>
       )}
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
     </div>
   )
 }

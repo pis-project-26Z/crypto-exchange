@@ -42,4 +42,21 @@ describe('LineChart', () => {
 
     expect(container.querySelector('path.line')?.getAttribute('d')).not.toContain('NaN')
   })
+
+  it('renders price level lines only when within the visible Y scale', () => {
+    render(
+      <LineChart
+        points={points}
+        label="Bitcoin (BTC)"
+        priceLevels={[
+          { id: 'order-1', label: 'Limit Buy $101.00', price: 101, tone: 'buy' },
+          { id: 'alert-1', label: 'Alert ≥ $500.00', price: 500, tone: 'alert' },
+        ]}
+      />,
+    )
+
+    const levels = screen.getAllByTestId('price-level-line')
+    expect(levels).toHaveLength(1)
+    expect(levels[0].textContent).toContain('Limit Buy $101.00')
+  })
 })

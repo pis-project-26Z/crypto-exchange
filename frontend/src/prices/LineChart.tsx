@@ -5,10 +5,18 @@ import type { PricePoint } from './usePriceStream'
 const MARGIN = { top: 12, right: 92, bottom: 26, left: 0 }
 const Y_TICKS = 4
 
+export type PriceLevel = {
+  id: string
+  label: string
+  price: number
+  tone: 'buy' | 'sell' | 'alert'
+}
+
 type Props = {
   points: PricePoint[]
   label: string
   formatX?: (time: number) => string
+  priceLevels?: PriceLevel[]
 }
 
 function niceStep(range: number, count: number): number {
@@ -36,7 +44,7 @@ function nearestIndex(points: PricePoint[], time: number): number {
   return low
 }
 
-export function LineChart({ points, label, formatX = formatTime }: Props) {
+export function LineChart({ points, label, formatX = formatTime, priceLevels = [] }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 600, height: 300 })
   const { width, height } = size
@@ -118,6 +126,20 @@ export function LineChart({ points, label, formatX = formatTime }: Props) {
         ))}
         <path className="area" d={`${line}L${x(lastTime).toFixed(1)},${MARGIN.top + plotHeight}L${x(firstTime).toFixed(1)},${MARGIN.top + plotHeight}Z`} />
         <path className="line" d={line} />
+        {priceLevels
+          .filter((level) => level.price >= yMin && level.price <= yMax)
+          .map((level) => {
+            const levelY = y(level.price)
+            const labelY = levelY - MARGIN.top >= 16 ? levelY - 4 : levelY + 12
+            return (
+              <g key={level.id} className={`price-level ${level.tone}`} data-testid="price-level-line">
+                <line x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={levelY} y2={levelY} />
+                <text x={MARGIN.left + 4} y={labelY}>
+                  {level.label}
+                </text>
+              </g>
+            )
+          })}
         {hoveredPoint && (
           <g>
             <line
