@@ -15,6 +15,28 @@ components:
         cookie first makes a `GET`. Login sets a new token and logout removes it, so the client
         reads the cookie again after both.
 
+  parameters:
+    CursorQueryParam:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque keyset pagination cursor returned as `page.nextCursor` by the previous response.
+      schema:
+        type: string
+        maxLength: 256
+
+    LimitQueryParam:
+      name: limit
+      in: query
+      required: false
+      description: Maximum number of items to return per page (1–100, default 20).
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 100
+        default: 20
+
   schemas:
     Error:
       type: object
@@ -30,6 +52,27 @@ components:
           maxLength: 1000
           description: Human-readable description, not meant to be parsed.
           example: Request validation failed.
+
+    PageInfo:
+      type: object
+      required: [limit, hasMore]
+      properties:
+        limit:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+          description: Page size used for this response.
+          example: 20
+        hasMore:
+          type: boolean
+          description: True if more items exist after this page.
+          example: true
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor to fetch the next page; null when `hasMore` is false.
+          example: MTc5NzI3MjAwMDowOjEyMw
 
   responses:
     BadRequestError:

@@ -39,9 +39,28 @@ paths:
       tags: [Portfolio]
       operationId: getTrades
       summary: Get the trade history, newest first
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          description: Filter trades by trading pair symbol.
+          schema:
+            type: string
+            maxLength: 20
+            example: BTCUSDT
+        - name: side
+          in: query
+          required: false
+          description: Filter trades by trade side (`BUY` or `SELL`).
+          schema:
+            $ref: '#/components/schemas/TradeSide'
+        - $ref: 'common.yaml#/components/parameters/CursorQueryParam'
+        - $ref: 'common.yaml#/components/parameters/LimitQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/TradeListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
     post:
@@ -184,12 +203,14 @@ components:
 
     TradeList:
       type: object
-      required: [data]
+      required: [data, page]
       properties:
         data:
           type: array
           items:
             $ref: '#/components/schemas/Trade'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'
 
     Holding:
       type: object
