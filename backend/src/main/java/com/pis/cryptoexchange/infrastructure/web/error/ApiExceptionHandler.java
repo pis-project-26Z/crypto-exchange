@@ -9,6 +9,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import com.pis.cryptoexchange.api.model.ErrorRest;
+import com.pis.cryptoexchange.domain.alert.AlertNotFoundException;
+import com.pis.cryptoexchange.domain.alert.InvalidAlertException;
+import com.pis.cryptoexchange.domain.order.OrderNotFoundException;
+import com.pis.cryptoexchange.domain.order.OrderNotOpenException;
 import com.pis.cryptoexchange.domain.portfolio.AmountTooSmallException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientFundsException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientHoldingsException;
@@ -69,5 +73,29 @@ class ApiExceptionHandler {
 	@ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
 	ErrorRest handlePriceUnavailable() {
 		return new ErrorRest("PRICE_UNAVAILABLE", "No price for this currency yet, try again in a moment.");
+	}
+
+	@ExceptionHandler(OrderNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	ErrorRest handleOrderNotFound() {
+		return new ErrorRest("ORDER_NOT_FOUND", "Order not found.");
+	}
+
+	@ExceptionHandler(OrderNotOpenException.class)
+	@ResponseStatus(HttpStatus.CONFLICT)
+	ErrorRest handleOrderNotOpen() {
+		return new ErrorRest("ORDER_NOT_OPEN", "This order can no longer be cancelled.");
+	}
+
+	@ExceptionHandler(AlertNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	ErrorRest handleAlertNotFound() {
+		return new ErrorRest("ALERT_NOT_FOUND", "Price alert not found.");
+	}
+
+	@ExceptionHandler(InvalidAlertException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorRest handleInvalidAlert() {
+		return new ErrorRest("INVALID_ALERT", "Target price must be positive.");
 	}
 }
