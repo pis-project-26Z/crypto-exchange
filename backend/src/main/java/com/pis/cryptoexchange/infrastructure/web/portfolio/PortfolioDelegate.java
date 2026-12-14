@@ -1,5 +1,6 @@
 package com.pis.cryptoexchange.infrastructure.web.portfolio;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,8 @@ import com.pis.cryptoexchange.api.model.PortfolioRest;
 import com.pis.cryptoexchange.api.model.TradeListRest;
 import com.pis.cryptoexchange.api.model.TradeRequestRest;
 import com.pis.cryptoexchange.api.model.TradeRest;
+import com.pis.cryptoexchange.api.model.TradeSideRest;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.infrastructure.security.user.CurrentUser;
 import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 
@@ -34,7 +37,11 @@ class PortfolioDelegate implements PortfolioApiDelegate {
 	}
 
 	@Override
-	public ResponseEntity<TradeListRest> getTrades() {
-		return ResponseEntity.ok(portfolioRestMapper.toRest(portfolioUseCase.findTrades(currentUser.get().id())));
+	public ResponseEntity<TradeListRest> getTrades(final @Nullable String symbol, final @Nullable TradeSideRest side,
+			final @Nullable String cursor, final @Nullable Integer limit) {
+		final var domainSide = side == null ? null : portfolioRestMapper.toDomain(side);
+		final var pageRequest = CursorPageRequest.of(cursor, limit);
+		return ResponseEntity.ok(portfolioRestMapper.toRest(
+				portfolioUseCase.findTrades(currentUser.get().id(), symbol, domainSide, pageRequest)));
 	}
 }

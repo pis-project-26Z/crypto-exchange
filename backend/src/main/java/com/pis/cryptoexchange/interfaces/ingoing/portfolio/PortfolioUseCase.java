@@ -1,10 +1,13 @@
 package com.pis.cryptoexchange.interfaces.ingoing.portfolio;
 
-import java.util.List;
+import org.jspecify.annotations.Nullable;
 
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.Portfolio;
 import com.pis.cryptoexchange.domain.portfolio.Trade;
 import com.pis.cryptoexchange.domain.portfolio.TradeOrder;
+import com.pis.cryptoexchange.domain.portfolio.TradeSide;
 
 public interface PortfolioUseCase {
 
@@ -14,5 +17,5 @@ public interface PortfolioUseCase {
 
 	Trade trade(long userId, TradeOrder order);
 
-	List<Trade> findTrades(long userId);
+	CursorPage<Trade> findTrades(long userId, @Nullable String symbol, @Nullable TradeSide side, CursorPageRequest page);
 }

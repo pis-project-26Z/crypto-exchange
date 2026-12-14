@@ -8,9 +8,11 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.Holding;
 import com.pis.cryptoexchange.domain.portfolio.Portfolio;
 import com.pis.cryptoexchange.domain.portfolio.Trade;
@@ -85,11 +87,10 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 			RETURNING id
 			""";
 
-	private static final String FIND_TRADES = """
+	private static final String FIND_TRADES_BASE = """
 			SELECT id, symbol, side, quantity, price, value, fee, realized_profit, executed_at
 			FROM trades
 			WHERE user_id = :userId
-			ORDER BY executed_at DESC, id DESC
 			""";
 
 	private final JdbcClient jdbcClient;
@@ -179,11 +180,36 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 	}
 
 	@Override
-	public List<Trade> findTrades(final long userId) {
-		return jdbcClient.sql(FIND_TRADES)
+	public List<Trade> findTrades(final long userId, final @Nullable String symbol,
+			final @Nullable TradeSide side, final CursorPageRequest page) {
+		final var sql = new StringBuilder(FIND_TRADES_BASE);
+		if (symbol != null) {
+			sql.append("  AND symbol = :symbol\n");
+		}
+		if (side != null) {
+			sql.append("  AND side = :side\n");
+		}
+		final var cursor = page.cursor();
+		if (cursor != null) {
+			sql.append("  AND (executed_at, id) < (:cursorTime, :cursorId)\n");
+		}
+		sql.append("ORDER BY executed_at DESC, id DESC\nLIMIT :limit\n");
+
+		var statement = jdbcClient.sql(sql.toString())
 				.param("userId", userId)
-				.query(JdbcPortfolioRepository::mapTrade)
-				.list();
+				.param("limit", page.fetchLimit());
+		if (symbol != null) {
+			statement = statement.param("symbol", symbol);
+		}
+		if (side != null) {
+			statement = statement.param("side", side.name());
+		}
+		if (cursor != null) {
+			statement = statement
+					.param("cursorTime", OffsetDateTime.ofInstant(cursor.timestamp(), ZoneOffset.UTC))
+					.param("cursorId", cursor.id());
+		}
+		return statement.query(JdbcPortfolioRepository::mapTrade).list();
 	}
 
 	private List<Holding> findHoldings(final long userId) {

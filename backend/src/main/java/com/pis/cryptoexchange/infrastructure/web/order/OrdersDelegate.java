@@ -10,6 +10,7 @@ import com.pis.cryptoexchange.api.model.OrderListRest;
 import com.pis.cryptoexchange.api.model.OrderRequestRest;
 import com.pis.cryptoexchange.api.model.OrderRest;
 import com.pis.cryptoexchange.api.model.OrderStatusRest;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.infrastructure.security.user.CurrentUser;
 import com.pis.cryptoexchange.interfaces.ingoing.order.OrderUseCase;
 
@@ -30,9 +31,12 @@ class OrdersDelegate implements OrdersApiDelegate {
 	}
 
 	@Override
-	public ResponseEntity<OrderListRest> getOrders(final @Nullable String symbol, final @Nullable OrderStatusRest status) {
+	public ResponseEntity<OrderListRest> getOrders(final @Nullable String symbol, final @Nullable OrderStatusRest status,
+			final @Nullable String cursor, final @Nullable Integer limit) {
 		final var domainStatus = status == null ? null : orderRestMapper.toDomain(status);
-		return ResponseEntity.ok(orderRestMapper.toRest(orderUseCase.findOrders(currentUser.get().id(), symbol, domainStatus)));
+		final var pageRequest = CursorPageRequest.of(cursor, limit);
+		return ResponseEntity.ok(orderRestMapper.toRest(
+				orderUseCase.findOrders(currentUser.get().id(), symbol, domainStatus, pageRequest)));
 	}
 
 	@Override

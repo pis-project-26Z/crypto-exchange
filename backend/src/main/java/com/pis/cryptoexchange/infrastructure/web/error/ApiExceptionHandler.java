@@ -7,12 +7,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.pis.cryptoexchange.api.model.ErrorRest;
 import com.pis.cryptoexchange.domain.alert.AlertNotFoundException;
 import com.pis.cryptoexchange.domain.alert.InvalidAlertException;
 import com.pis.cryptoexchange.domain.order.OrderNotFoundException;
 import com.pis.cryptoexchange.domain.order.OrderNotOpenException;
+import com.pis.cryptoexchange.domain.pagination.InvalidCursorException;
 import com.pis.cryptoexchange.domain.portfolio.AmountTooSmallException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientFundsException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientHoldingsException;
@@ -27,10 +29,17 @@ class ApiExceptionHandler {
 	@ExceptionHandler({
 			MethodArgumentNotValidException.class,
 			HandlerMethodValidationException.class,
-			HttpMessageNotReadableException.class})
+			HttpMessageNotReadableException.class,
+			MethodArgumentTypeMismatchException.class})
 	@ResponseStatus(HttpStatus.BAD_REQUEST)
 	ErrorRest handleInvalidRequest() {
 		return new ErrorRest("VALIDATION_FAILED", "Request validation failed.");
+	}
+
+	@ExceptionHandler(InvalidCursorException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	ErrorRest handleInvalidCursor() {
+		return new ErrorRest("VALIDATION_FAILED", "Invalid pagination cursor.");
 	}
 
 	@ExceptionHandler(EmailTakenException.class)

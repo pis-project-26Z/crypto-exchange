@@ -17,6 +17,8 @@ import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 
 import com.pis.cryptoexchange.TestcontainersConfiguration;
+import com.pis.cryptoexchange.domain.pagination.Cursor;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.Holding;
 import com.pis.cryptoexchange.domain.portfolio.Trade;
 import com.pis.cryptoexchange.domain.portfolio.TradeSide;
@@ -106,23 +108,32 @@ class JdbcPortfolioRepositoryIntegrationTest {
 	@Test
 	void testFindTrades_whenTradesSaved_shouldReturnThemNewestFirstWithIds(final SoftAssertions softly) {
 		// given
-		final var buy = portfolioRepository.saveTrade(userId, trade(TradeSide.BUY, null, "2026-12-04T12:00:00Z"));
-		final var sell = portfolioRepository.saveTrade(userId, trade(TradeSide.SELL, new BigDecimal("491.00"), "2026-12-04T12:05:00Z"));
+		final var buy = portfolioRepository.saveTrade(userId, trade(BTC, TradeSide.BUY, null, "2026-12-04T12:00:00Z"));
+		final var ethBuy = portfolioRepository.saveTrade(userId, trade("ETHUSDT", TradeSide.BUY, null, "2026-12-04T12:05:00Z"));
+		final var sell = portfolioRepository.saveTrade(userId, trade(BTC, TradeSide.SELL, new BigDecimal("491.00"), "2026-12-04T12:05:00Z"));
 
-		// when
-		final var trades = portfolioRepository.findTrades(userId);
+		// when: first page of 2 (tie on executed_at broken by id DESC)
+		final var firstPage = portfolioRepository.findTrades(userId, null, null, new CursorPageRequest(null, 2));
+		// when: next page after ethBuy cursor
+		final var nextCursor = new Cursor(ethBuy.executedAt(), ethBuy.id());
+		final var secondPage = portfolioRepository.findTrades(userId, null, null, new CursorPageRequest(nextCursor, 2));
+		// when: filtered by symbol + side
+		final var btcSells = portfolioRepository.findTrades(userId, BTC, TradeSide.SELL, new CursorPageRequest(null, 10));
 
 		// then
 		softly.assertThat(buy.id()).isPositive();
-		softly.assertThat(trades).extracting(Trade::id).containsExactly(sell.id(), buy.id());
-		softly.assertThat(trades.getFirst().side()).isEqualTo(TradeSide.SELL);
-		softly.assertThat(trades.getFirst().realizedProfit()).isEqualByComparingTo("491.00");
-		softly.assertThat(trades.getFirst().executedAt()).isEqualTo(Instant.parse("2026-12-04T12:05:00Z"));
-		softly.assertThat(trades.getLast().realizedProfit()).isNull();
+		softly.assertThat(firstPage).extracting(Trade::id).containsExactly(sell.id(), ethBuy.id(), buy.id());
+		softly.assertThat(firstPage.getFirst().side()).isEqualTo(TradeSide.SELL);
+		softly.assertThat(firstPage.getFirst().realizedProfit()).isEqualByComparingTo("491.00");
+		softly.assertThat(firstPage.getFirst().executedAt()).isEqualTo(Instant.parse("2026-12-04T12:05:00Z"));
+		softly.assertThat(secondPage).extracting(Trade::id).containsExactly(buy.id());
+		softly.assertThat(secondPage.getFirst().realizedProfit()).isNull();
+		softly.assertThat(btcSells).extracting(Trade::id).containsExactly(sell.id());
 	}
 
-	private static Trade trade(final TradeSide side, final @Nullable BigDecimal realizedProfit, final String executedAt) {
-		return new Trade(0, BTC, side, new BigDecimal("0.1"), new BigDecimal("60000"), new BigDecimal("6000.00"),
+	private static Trade trade(final String symbol, final TradeSide side, final @Nullable BigDecimal realizedProfit,
+			final String executedAt) {
+		return new Trade(0, symbol, side, new BigDecimal("0.1"), new BigDecimal("60000"), new BigDecimal("6000.00"),
 				new BigDecimal("6.00"), realizedProfit, Instant.parse(executedAt));
 	}
 }

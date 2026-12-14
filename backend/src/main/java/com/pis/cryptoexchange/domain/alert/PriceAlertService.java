@@ -3,7 +3,6 @@ package com.pis.cryptoexchange.domain.alert;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -13,6 +12,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import com.pis.cryptoexchange.domain.notification.UserNotification;
+import com.pis.cryptoexchange.domain.pagination.Cursor;
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.TradingProperties;
 import com.pis.cryptoexchange.domain.portfolio.UnknownSymbolException;
 import com.pis.cryptoexchange.domain.price.PriceUpdatedEvent;
@@ -75,8 +77,11 @@ class PriceAlertService implements PriceAlertUseCase {
 	}
 
 	@Override
-	public List<PriceAlert> findAlerts(final long userId, final @Nullable String symbol) {
-		return alertRepository.findByUserId(userId, symbol);
+	public CursorPage<PriceAlert> findAlerts(final long userId, final @Nullable String symbol,
+			final @Nullable AlertStatus status, final CursorPageRequest page) {
+		final var normalizedSymbol = symbol == null || symbol.isBlank() ? null : symbol;
+		final var fetched = alertRepository.findByUserId(userId, normalizedSymbol, status, page);
+		return CursorPage.fromFetched(fetched, page.limit(), alert -> new Cursor(alert.createdAt(), alert.id()));
 	}
 
 	@EventListener

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import com.pis.cryptoexchange.domain.alert.AlertCondition;
 import com.pis.cryptoexchange.domain.alert.AlertStatus;
 import com.pis.cryptoexchange.domain.alert.PriceAlert;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.interfaces.outgoing.alert.PriceAlertRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -33,11 +34,9 @@ class JdbcPriceAlertRepository implements PriceAlertRepository {
 			RETURNING id
 			""";
 
-	private static final String FIND_BY_USER = "SELECT " + COLUMNS + """
+	private static final String FIND_BY_USER_BASE = "SELECT " + COLUMNS + """
 			FROM price_alerts
 			WHERE user_id = :userId
-			  AND (:symbol::varchar IS NULL OR symbol = :symbol)
-			ORDER BY created_at DESC, id DESC
 			""";
 
 	private static final String FIND_ALL_ACTIVE = "SELECT " + COLUMNS + """
@@ -74,12 +73,36 @@ class JdbcPriceAlertRepository implements PriceAlertRepository {
 	}
 
 	@Override
-	public List<PriceAlert> findByUserId(final long userId, final @Nullable String symbol) {
-		return jdbcClient.sql(FIND_BY_USER)
+	public List<PriceAlert> findByUserId(final long userId, final @Nullable String symbol,
+			final @Nullable AlertStatus status, final CursorPageRequest page) {
+		final var sql = new StringBuilder(FIND_BY_USER_BASE);
+		if (symbol != null) {
+			sql.append("  AND symbol = :symbol\n");
+		}
+		if (status != null) {
+			sql.append("  AND status = :status\n");
+		}
+		final var cursor = page.cursor();
+		if (cursor != null) {
+			sql.append("  AND (created_at, id) < (:cursorTime, :cursorId)\n");
+		}
+		sql.append("ORDER BY created_at DESC, id DESC\nLIMIT :limit\n");
+
+		var statement = jdbcClient.sql(sql.toString())
 				.param("userId", userId)
-				.param("symbol", symbol)
-				.query(JdbcPriceAlertRepository::mapAlert)
-				.list();
+				.param("limit", page.fetchLimit());
+		if (symbol != null) {
+			statement = statement.param("symbol", symbol);
+		}
+		if (status != null) {
+			statement = statement.param("status", status.name());
+		}
+		if (cursor != null) {
+			statement = statement
+					.param("cursorTime", OffsetDateTime.ofInstant(cursor.timestamp(), ZoneOffset.UTC))
+					.param("cursorId", cursor.id());
+		}
+		return statement.query(JdbcPriceAlertRepository::mapAlert).list();
 	}
 
 	@Override

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import com.pis.cryptoexchange.domain.order.ConditionalOrder;
 import com.pis.cryptoexchange.domain.order.OrderFillTrigger;
 import com.pis.cryptoexchange.domain.order.OrderStatus;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 
 public interface OrderRepository {
 
@@ -17,7 +18,8 @@ public interface OrderRepository {
 
 	Optional<ConditionalOrder> findByIdAndUserId(long orderId, long userId);
 
-	List<ConditionalOrder> findByUserId(long userId, @Nullable String symbol, @Nullable OrderStatus status);
+	List<ConditionalOrder> findByUserId(long userId, @Nullable String symbol, @Nullable OrderStatus status,
+			CursorPageRequest page);
 
 	List<ConditionalOrder> findAllOpen();
 

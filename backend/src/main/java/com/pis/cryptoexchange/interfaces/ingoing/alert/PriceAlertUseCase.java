@@ -1,11 +1,12 @@
 package com.pis.cryptoexchange.interfaces.ingoing.alert;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 
+import com.pis.cryptoexchange.domain.alert.AlertStatus;
 import com.pis.cryptoexchange.domain.alert.CreateAlertCommand;
 import com.pis.cryptoexchange.domain.alert.PriceAlert;
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 
 public interface PriceAlertUseCase {
 
@@ -13,5 +14,6 @@ public interface PriceAlertUseCase {
 
 	void delete(long userId, long alertId);
 
-	List<PriceAlert> findAlerts(long userId, @Nullable String symbol);
+	CursorPage<PriceAlert> findAlerts(long userId, @Nullable String symbol, @Nullable AlertStatus status,
+			CursorPageRequest page);
 }

@@ -1,12 +1,12 @@
 package com.pis.cryptoexchange.interfaces.ingoing.order;
 
-import java.util.List;
-
 import org.jspecify.annotations.Nullable;
 
 import com.pis.cryptoexchange.domain.order.ConditionalOrder;
 import com.pis.cryptoexchange.domain.order.CreateOrderCommand;
 import com.pis.cryptoexchange.domain.order.OrderStatus;
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 
 public interface OrderUseCase {
 
@@ -14,5 +14,6 @@ public interface OrderUseCase {
 
 	void cancel(long userId, long orderId);
 
-	List<ConditionalOrder> findOrders(long userId, @Nullable String symbol, @Nullable OrderStatus status);
+	CursorPage<ConditionalOrder> findOrders(long userId, @Nullable String symbol, @Nullable OrderStatus status,
+			CursorPageRequest page);
 }

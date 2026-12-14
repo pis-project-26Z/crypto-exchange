@@ -88,6 +88,61 @@ class PortfolioRestIntegrationTest {
 		});
 		final var trades = body(mvc.get().uri("/api/trades").session(session.session()).exchange(), TradeListRest.class);
 		softly.assertThat(trades.getData()).extracting(TradeRest::getSide).containsExactly(TradeSideRest.SELL, TradeSideRest.BUY);
+		softly.assertThat(trades.getPage().getLimit()).isEqualTo(20);
+		softly.assertThat(trades.getPage().getHasMore()).isFalse();
+		softly.assertThat(trades.getPage().getNextCursor()).isNull();
+	}
+
+	@Test
+	void testGetTrades_whenPaginatedAndFiltered_shouldTraversePagesAndRejectInvalidParams(final SoftAssertions softly) {
+		// given
+		priceUseCase.update(new Price("BTCUSDT", new BigDecimal("60000"), Instant.now()));
+		priceUseCase.update(new Price("ETHUSDT", new BigDecimal("3000"), Instant.now()));
+		final var session = TestSession.loggedIn(mvc);
+		final var t1 = body(trade(session, """
+				{"symbol": "BTCUSDT", "side": "BUY", "quantity": 0.1}
+				"""), TradeRest.class);
+		final var t2 = body(trade(session, """
+				{"symbol": "ETHUSDT", "side": "BUY", "quantity": 1}
+				"""), TradeRest.class);
+		final var t3 = body(trade(session, """
+				{"symbol": "BTCUSDT", "side": "SELL", "quantity": 0.05}
+				"""), TradeRest.class);
+
+		// when: page 1 with limit=2
+		final var page1 = body(mvc.get().uri("/api/trades?limit=2").session(session.session()).exchange(), TradeListRest.class);
+		softly.assertThat(page1.getData()).extracting(TradeRest::getId).containsExactly(t3.getId(), t2.getId());
+		softly.assertThat(page1.getPage().getHasMore()).isTrue();
+		softly.assertThat(page1.getPage().getNextCursor()).isNotBlank();
+
+		// when: page 2 with cursor from page 1
+		final var page2 = body(mvc.get().uri("/api/trades?limit=2&cursor=" + page1.getPage().getNextCursor())
+				.session(session.session()).exchange(), TradeListRest.class);
+		softly.assertThat(page2.getData()).extracting(TradeRest::getId).containsExactly(t1.getId());
+		softly.assertThat(page2.getPage().getHasMore()).isFalse();
+		softly.assertThat(page2.getPage().getNextCursor()).isNull();
+
+		// when: filter by symbol and side
+		final var btcBuys = body(mvc.get().uri("/api/trades?symbol=BTCUSDT&side=BUY")
+				.session(session.session()).exchange(), TradeListRest.class);
+		softly.assertThat(btcBuys.getData()).extracting(TradeRest::getId).containsExactly(t1.getId());
+
+		// when: invalid query parameters -> 400 VALIDATION_FAILED
+		final var badCursor = mvc.get().uri("/api/trades?cursor=not-valid-cursor").session(session.session()).exchange();
+		softly.assertThat(status(badCursor)).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(body(badCursor, ErrorRest.class).getCode()).isEqualTo("VALIDATION_FAILED");
+
+		final var badLimit = mvc.get().uri("/api/trades?limit=101").session(session.session()).exchange();
+		softly.assertThat(status(badLimit)).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(body(badLimit, ErrorRest.class).getCode()).isEqualTo("VALIDATION_FAILED");
+
+		final var badSide = mvc.get().uri("/api/trades?side=INVALID").session(session.session()).exchange();
+		softly.assertThat(status(badSide)).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(body(badSide, ErrorRest.class).getCode()).isEqualTo("VALIDATION_FAILED");
+
+		final var nonNumericLimit = mvc.get().uri("/api/trades?limit=abc").session(session.session()).exchange();
+		softly.assertThat(status(nonNumericLimit)).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(body(nonNumericLimit, ErrorRest.class).getCode()).isEqualTo("VALIDATION_FAILED");
 	}
 
 	@Test
