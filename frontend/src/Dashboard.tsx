@@ -73,7 +73,6 @@ export function Dashboard({ user, onLogout }: Props) {
     () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
   )
   const [holdingDisplayMode, setHoldingDisplayMode] = useState<HoldingDisplayMode>(readHoldingDisplayMode)
-  const [route, navigate] = useHashRoute()
 
   const toggleHoldingDisplayMode = useCallback(() => {
     setHoldingDisplayMode((current) => {
