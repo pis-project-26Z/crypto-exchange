@@ -91,7 +91,7 @@ class PortfolioService implements PortfolioUseCase {
 	private Trade sell(final long userId, final String symbol, final BigDecimal quantity, final BigDecimal price,
 			final BigDecimal value, final BigDecimal fee, final BigDecimal cash) {
 		final var holding = portfolioRepository.findHolding(userId, symbol)
-				.filter(h -> h.quantity().compareTo(quantity) >= 0)
+				.filter(h -> h.availableQuantity().compareTo(quantity) >= 0)
 				.orElseThrow(() -> reject("insufficient_holdings", new InsufficientHoldingsException()));
 		final var proceeds = value.subtract(fee);
 		final var realizedProfit = proceeds.subtract(quantity.multiply(holding.averagePrice()))

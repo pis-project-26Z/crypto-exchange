@@ -42,17 +42,29 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 			WHERE user_id = :userId
 			""";
 
+	private static final String FIND_RESERVED_CASH = """
+			SELECT COALESCE(SUM(reserved_cash), 0)
+			FROM orders
+			WHERE user_id = :userId AND status = 'OPEN'
+			""";
+
 	private static final String FIND_HOLDINGS = """
-			SELECT symbol, quantity, average_price
-			FROM holdings
-			WHERE user_id = :userId
-			ORDER BY symbol
+			SELECT h.symbol, h.quantity,
+				COALESCE((SELECT SUM(o.reserved_quantity) FROM orders o
+					WHERE o.user_id = h.user_id AND o.symbol = h.symbol AND o.status = 'OPEN'), 0) AS reserved_quantity,
+				h.average_price
+			FROM holdings h
+			WHERE h.user_id = :userId
+			ORDER BY h.symbol
 			""";
 
 	private static final String FIND_HOLDING = """
-			SELECT symbol, quantity, average_price
-			FROM holdings
-			WHERE user_id = :userId AND symbol = :symbol
+			SELECT h.symbol, h.quantity,
+				COALESCE((SELECT SUM(o.reserved_quantity) FROM orders o
+					WHERE o.user_id = h.user_id AND o.symbol = h.symbol AND o.status = 'OPEN'), 0) AS reserved_quantity,
+				h.average_price
+			FROM holdings h
+			WHERE h.user_id = :userId AND h.symbol = :symbol
 			""";
 
 	private static final String UPSERT_HOLDING = """
@@ -96,7 +108,14 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 				.param("userId", userId)
 				.query(BigDecimal.class)
 				.optional()
-				.map(cash -> new Portfolio(cash, findHoldings(userId)));
+				.map(cash -> new Portfolio(cash, findReservedCash(userId), findHoldings(userId)));
+	}
+
+	private BigDecimal findReservedCash(final long userId) {
+		return jdbcClient.sql(FIND_RESERVED_CASH)
+				.param("userId", userId)
+				.query(BigDecimal.class)
+				.single();
 	}
 
 	@Override
@@ -175,7 +194,11 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 	}
 
 	private static Holding mapHolding(final ResultSet row, final int rowNumber) throws SQLException {
-		return new Holding(row.getString("symbol"), row.getBigDecimal("quantity"), row.getBigDecimal("average_price"));
+		return new Holding(
+				row.getString("symbol"),
+				row.getBigDecimal("quantity"),
+				row.getBigDecimal("reserved_quantity"),
+				row.getBigDecimal("average_price"));
 	}
 
 	private static Trade mapTrade(final ResultSet row, final int rowNumber) throws SQLException {
