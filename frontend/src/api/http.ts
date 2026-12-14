@@ -26,3 +26,9 @@ export async function postWithCsrf(url: string, init: RequestInit = {}): Promise
   headers.set(CSRF_HEADER, await csrfToken())
   return fetch(url, { ...init, method: 'POST', headers })
 }
+
+export async function deleteWithCsrf(url: string): Promise<Response> {
+  const headers = new Headers()
+  headers.set(CSRF_HEADER, await csrfToken())
+  return fetch(url, { method: 'DELETE', headers })
+}

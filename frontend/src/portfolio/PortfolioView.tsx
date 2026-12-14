@@ -25,8 +25,9 @@ export function PortfolioView({ portfolio, trades, prices, onLogout }: Props) {
     return <p className="empty">Loading your portfolio…</p>
   }
   const valuation = valuePortfolio(portfolio, prices)
+  const totalCash = portfolio.cash + (portfolio.reservedCash ?? 0)
   const parts = [
-    { key: 'cash', label: 'Cash', value: portfolio.cash, color: 'var(--cash)' },
+    { key: 'cash', label: 'Cash', value: totalCash, color: 'var(--cash)' },
     ...valuation.holdings.map((row) => ({
       key: row.holding.symbol,
       label: baseAsset(row.holding.symbol),
