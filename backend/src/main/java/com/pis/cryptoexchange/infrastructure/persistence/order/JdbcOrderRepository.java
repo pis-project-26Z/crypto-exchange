@@ -18,6 +18,7 @@ import com.pis.cryptoexchange.domain.order.OrderFillTrigger;
 import com.pis.cryptoexchange.domain.order.OrderStatus;
 import com.pis.cryptoexchange.domain.order.OrderType;
 import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
+import com.pis.cryptoexchange.infrastructure.persistence.pagination.JdbcKeysetQuery;
 import com.pis.cryptoexchange.interfaces.outgoing.order.OrderRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -113,34 +114,8 @@ class JdbcOrderRepository implements OrderRepository {
 	@Override
 	public List<ConditionalOrder> findByUserId(final long userId, final @Nullable String symbol,
 			final @Nullable OrderStatus status, final CursorPageRequest page) {
-		final var sql = new StringBuilder(FIND_BY_USER_BASE);
-		if (symbol != null) {
-			sql.append("  AND symbol = :symbol\n");
-		}
-		if (status != null) {
-			sql.append("  AND status = :status\n");
-		}
-		final var cursor = page.cursor();
-		if (cursor != null) {
-			sql.append("  AND (created_at, id) < (:cursorTime, :cursorId)\n");
-		}
-		sql.append("ORDER BY created_at DESC, id DESC\nLIMIT :limit\n");
-
-		var statement = jdbcClient.sql(sql.toString())
-				.param("userId", userId)
-				.param("limit", page.fetchLimit());
-		if (symbol != null) {
-			statement = statement.param("symbol", symbol);
-		}
-		if (status != null) {
-			statement = statement.param("status", status.name());
-		}
-		if (cursor != null) {
-			statement = statement
-					.param("cursorTime", OffsetDateTime.ofInstant(cursor.timestamp(), ZoneOffset.UTC))
-					.param("cursorId", cursor.id());
-		}
-		return statement.query(JdbcOrderRepository::mapOrder).list();
+		return JdbcKeysetQuery.query(jdbcClient, FIND_BY_USER_BASE, "created_at", userId, symbol,
+				"status", status, page, JdbcOrderRepository::mapOrder);
 	}
 
 	@Override

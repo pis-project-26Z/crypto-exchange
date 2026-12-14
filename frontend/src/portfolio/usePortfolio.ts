@@ -1,20 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchPortfolio, fetchTradesPage, type Portfolio, type Trade, type TradeSide } from '../api/portfolio'
+import { fetchPortfolio, fetchTradesPage, type Portfolio, type TradeSide } from '../api/portfolio'
+import { useCursorList } from '../api/useCursorList'
 
 const PAGE_SIZE = 20
 
-function appendUnique<T extends { id: number }>(existing: T[], incoming: T[]): T[] {
-  const seen = new Set(existing.map((item) => item.id))
-  return [...existing, ...incoming.filter((item) => !seen.has(item.id))]
-}
-
 export function usePortfolio() {
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null)
-  const [trades, setTrades] = useState<Trade[]>([])
   const [tradeSideFilter, setTradeSideFilter] = useState<TradeSide | undefined>(undefined)
-  const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [hasMoreTrades, setHasMoreTrades] = useState(false)
-  const [loadingMoreTrades, setLoadingMoreTrades] = useState(false)
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -31,36 +23,20 @@ export function usePortfolio() {
     }
   }, [version])
 
-  useEffect(() => {
-    let active = true
-    fetchTradesPage({ side: tradeSideFilter, limit: PAGE_SIZE })
-      .then((page) => {
-        if (active) {
-          setTrades(page.data)
-          setHasMoreTrades(page.page.hasMore)
-          setNextCursor(page.page.nextCursor)
-        }
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [version, tradeSideFilter])
+  const fetchTrades = useCallback(
+    (cursor: string | undefined) => {
+      void version
+      return fetchTradesPage({ side: tradeSideFilter, cursor, limit: PAGE_SIZE })
+    },
+    [tradeSideFilter, version],
+  )
 
-  const loadMoreTrades = useCallback(() => {
-    if (!nextCursor || loadingMoreTrades) {
-      return
-    }
-    setLoadingMoreTrades(true)
-    fetchTradesPage({ side: tradeSideFilter, cursor: nextCursor, limit: PAGE_SIZE })
-      .then((page) => {
-        setTrades((current) => appendUnique(current, page.data))
-        setHasMoreTrades(page.page.hasMore)
-        setNextCursor(page.page.nextCursor)
-      })
-      .catch(() => undefined)
-      .finally(() => setLoadingMoreTrades(false))
-  }, [nextCursor, loadingMoreTrades, tradeSideFilter])
+  const {
+    items: trades,
+    hasMore: hasMoreTrades,
+    loadingMore: loadingMoreTrades,
+    loadMore: loadMoreTrades,
+  } = useCursorList(fetchTrades)
 
   const reload = useCallback(() => setVersion((current) => current + 1), [])
 

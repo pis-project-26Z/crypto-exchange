@@ -1,5 +1,5 @@
 import { postWithCsrf } from './http'
-import { buildQuery, type CursorPage } from './pagination'
+import { buildQuery, fetchJson, type CursorPage } from './pagination'
 
 export type TradeSide = 'BUY' | 'SELL'
 
@@ -44,14 +44,6 @@ export class TradeError extends Error {
   }
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Unexpected response ${response.status} from ${url}`)
-  }
-  return response.json()
-}
-
 export type TradesQuery = {
   symbol?: string
   side?: TradeSide
@@ -60,11 +52,11 @@ export type TradesQuery = {
 }
 
 export function fetchPortfolio(): Promise<Portfolio> {
-  return getJson('/api/portfolio')
+  return fetchJson('/api/portfolio')
 }
 
 export function fetchTradesPage(query: TradesQuery = {}): Promise<CursorPage<Trade>> {
-  return getJson(`/api/trades${buildQuery(query)}`)
+  return fetchJson(`/api/trades${buildQuery(query)}`)
 }
 
 export async function fetchTrades(query: TradesQuery = {}): Promise<Trade[]> {

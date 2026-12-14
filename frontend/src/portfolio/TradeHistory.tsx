@@ -1,4 +1,5 @@
 import type { Trade, TradeSide } from '../api/portfolio'
+import { FilterPills, LoadMoreButton, type FilterOption } from '../pagination/ListControls'
 import { displayName, formatDateTime, formatPrice } from '../prices/format'
 import { Change } from './Change'
 
@@ -11,7 +12,7 @@ type Props = {
   onLoadMore?: () => void
 }
 
-const SIDE_FILTERS: { label: string; value: TradeSide | undefined }[] = [
+const SIDE_FILTERS: FilterOption<TradeSide>[] = [
   { label: 'All', value: undefined },
   { label: 'Buy', value: 'BUY' },
   { label: 'Sell', value: 'SELL' },
@@ -30,18 +31,12 @@ export function TradeHistory({
       <div className="section-head">
         <h2 className="section-title">Trade history</h2>
         {onSideFilterChange && (
-          <div className="segmented" role="group" aria-label="Filter trades by side">
-            {SIDE_FILTERS.map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={sideFilter === option.value}
-                onClick={() => onSideFilterChange(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <FilterPills
+            ariaLabel="Filter trades by side"
+            options={SIDE_FILTERS}
+            value={sideFilter}
+            onChange={onSideFilterChange}
+          />
         )}
       </div>
       {trades.length === 0 ? (
@@ -78,13 +73,7 @@ export function TradeHistory({
               ))}
             </tbody>
           </table>
-          {hasMore && onLoadMore && (
-            <div className="load-more-row">
-              <button type="button" className="quiet" disabled={loadingMore} onClick={onLoadMore}>
-                {loadingMore ? 'Loading…' : 'Load more trades'}
-              </button>
-            </div>
-          )}
+          <LoadMoreButton hasMore={hasMore} loading={loadingMore} label="Load more trades" onClick={onLoadMore} />
         </>
       )}
     </section>

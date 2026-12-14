@@ -16,6 +16,7 @@ import com.pis.cryptoexchange.domain.alert.AlertCondition;
 import com.pis.cryptoexchange.domain.alert.AlertStatus;
 import com.pis.cryptoexchange.domain.alert.PriceAlert;
 import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
+import com.pis.cryptoexchange.infrastructure.persistence.pagination.JdbcKeysetQuery;
 import com.pis.cryptoexchange.interfaces.outgoing.alert.PriceAlertRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -75,34 +76,8 @@ class JdbcPriceAlertRepository implements PriceAlertRepository {
 	@Override
 	public List<PriceAlert> findByUserId(final long userId, final @Nullable String symbol,
 			final @Nullable AlertStatus status, final CursorPageRequest page) {
-		final var sql = new StringBuilder(FIND_BY_USER_BASE);
-		if (symbol != null) {
-			sql.append("  AND symbol = :symbol\n");
-		}
-		if (status != null) {
-			sql.append("  AND status = :status\n");
-		}
-		final var cursor = page.cursor();
-		if (cursor != null) {
-			sql.append("  AND (created_at, id) < (:cursorTime, :cursorId)\n");
-		}
-		sql.append("ORDER BY created_at DESC, id DESC\nLIMIT :limit\n");
-
-		var statement = jdbcClient.sql(sql.toString())
-				.param("userId", userId)
-				.param("limit", page.fetchLimit());
-		if (symbol != null) {
-			statement = statement.param("symbol", symbol);
-		}
-		if (status != null) {
-			statement = statement.param("status", status.name());
-		}
-		if (cursor != null) {
-			statement = statement
-					.param("cursorTime", OffsetDateTime.ofInstant(cursor.timestamp(), ZoneOffset.UTC))
-					.param("cursorId", cursor.id());
-		}
-		return statement.query(JdbcPriceAlertRepository::mapAlert).list();
+		return JdbcKeysetQuery.query(jdbcClient, FIND_BY_USER_BASE, "created_at", userId, symbol,
+				"status", status, page, JdbcPriceAlertRepository::mapAlert);
 	}
 
 	@Override

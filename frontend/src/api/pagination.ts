@@ -19,3 +19,11 @@ export function buildQuery(params: Record<string, string | number | undefined>):
   const encoded = search.toString()
   return encoded ? `?${encoded}` : ''
 }
+
+export async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Unexpected response ${response.status} from ${url}`)
+  }
+  return response.json()
+}

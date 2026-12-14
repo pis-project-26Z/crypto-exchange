@@ -8,15 +8,11 @@ import {
   type OrderType,
 } from '../api/orders'
 import { TradeError } from '../api/portfolio'
+import { FilterPills, LoadMoreButton, type FilterOption } from '../pagination/ListControls'
 import { tradeErrorMessage } from '../portfolio/messages'
 import { baseAsset, formatDateTime, formatPrice } from '../prices/format'
 
-type Props = {
-  symbol: string
-  orders: ConditionalOrder[]
-  alerts: PriceAlert[]
-  openOrderCount?: number
-  activeAlertCount?: number
+export type OrdersAndAlertsPaginationProps = {
   orderStatusFilter?: OrderStatus
   onOrderStatusFilterChange?: (status: OrderStatus | undefined) => void
   alertStatusFilter?: AlertStatus
@@ -27,19 +23,27 @@ type Props = {
   hasMoreAlerts?: boolean
   loadingMoreAlerts?: boolean
   onLoadMoreAlerts?: () => void
+}
+
+type Props = OrdersAndAlertsPaginationProps & {
+  symbol: string
+  orders: ConditionalOrder[]
+  alerts: PriceAlert[]
+  openOrderCount?: number
+  activeAlertCount?: number
   browserNotifications: boolean
   onToggleBrowserNotifications: () => void
   onChanged: () => void
 }
 
-const ORDER_STATUS_FILTERS: { label: string; value: OrderStatus | undefined }[] = [
+const ORDER_STATUS_FILTERS: FilterOption<OrderStatus>[] = [
   { label: 'All', value: undefined },
   { label: 'Open', value: 'OPEN' },
   { label: 'Filled', value: 'FILLED' },
   { label: 'Cancelled', value: 'CANCELLED' },
 ]
 
-const ALERT_STATUS_FILTERS: { label: string; value: AlertStatus | undefined }[] = [
+const ALERT_STATUS_FILTERS: FilterOption<AlertStatus>[] = [
   { label: 'All', value: undefined },
   { label: 'Active', value: 'ACTIVE' },
   { label: 'Triggered', value: 'TRIGGERED' },
@@ -174,32 +178,20 @@ export function OrdersAndAlertsPanel({
         </div>
         <div className="panel-head-controls">
           {tab === 'orders' && onOrderStatusFilterChange && (
-            <div className="segmented" role="group" aria-label="Filter orders by status">
-              {ORDER_STATUS_FILTERS.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  aria-pressed={orderStatusFilter === option.value}
-                  onClick={() => onOrderStatusFilterChange(option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <FilterPills
+              ariaLabel="Filter orders by status"
+              options={ORDER_STATUS_FILTERS}
+              value={orderStatusFilter}
+              onChange={onOrderStatusFilterChange}
+            />
           )}
           {tab === 'alerts' && onAlertStatusFilterChange && (
-            <div className="segmented" role="group" aria-label="Filter alerts by status">
-              {ALERT_STATUS_FILTERS.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  aria-pressed={alertStatusFilter === option.value}
-                  onClick={() => onAlertStatusFilterChange(option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <FilterPills
+              ariaLabel="Filter alerts by status"
+              options={ALERT_STATUS_FILTERS}
+              value={alertStatusFilter}
+              onChange={onAlertStatusFilterChange}
+            />
           )}
           {tab === 'alerts' && typeof Notification !== 'undefined' && (
             <button
@@ -282,13 +274,12 @@ export function OrdersAndAlertsPanel({
               ))}
             </tbody>
           </table>
-          {hasMoreOrders && onLoadMoreOrders && (
-            <div className="load-more-row">
-              <button type="button" className="quiet" disabled={loadingMoreOrders} onClick={onLoadMoreOrders}>
-                {loadingMoreOrders ? 'Loading…' : 'Load more orders'}
-              </button>
-            </div>
-          )}
+          <LoadMoreButton
+            hasMore={hasMoreOrders}
+            loading={loadingMoreOrders}
+            label="Load more orders"
+            onClick={onLoadMoreOrders}
+          />
           </>
         )
       ) : (
@@ -352,13 +343,12 @@ export function OrdersAndAlertsPanel({
                   ))}
                 </tbody>
               </table>
-              {hasMoreAlerts && onLoadMoreAlerts && (
-                <div className="load-more-row">
-                  <button type="button" className="quiet" disabled={loadingMoreAlerts} onClick={onLoadMoreAlerts}>
-                    {loadingMoreAlerts ? 'Loading…' : 'Load more alerts'}
-                  </button>
-                </div>
-              )}
+              <LoadMoreButton
+                hasMore={hasMoreAlerts}
+                loading={loadingMoreAlerts}
+                label="Load more alerts"
+                onClick={onLoadMoreAlerts}
+              />
             </>
           )}
         </div>

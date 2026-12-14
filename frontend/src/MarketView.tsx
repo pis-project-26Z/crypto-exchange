@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { AlertStatus, PriceAlert } from './api/alerts'
-import type { ConditionalOrder, OrderStatus } from './api/orders'
+import type { PriceAlert } from './api/alerts'
+import type { ConditionalOrder } from './api/orders'
 import type { Portfolio, Trade } from './api/portfolio'
 import type { HistoryRange } from './api/prices'
-import { OrdersAndAlertsPanel } from './orders/OrdersAndAlertsPanel'
+import { OrdersAndAlertsPanel, type OrdersAndAlertsPaginationProps } from './orders/OrdersAndAlertsPanel'
 import { Change } from './portfolio/Change'
 import { TradeForm } from './portfolio/TradeForm'
 import { valuePortfolio } from './portfolio/valuation'
@@ -15,7 +15,7 @@ import { TickerNumber } from './prices/TickerNumber'
 import { useHistory } from './prices/useHistory'
 import type { PricePoint } from './prices/usePriceStream'
 
-type Props = {
+type Props = OrdersAndAlertsPaginationProps & {
   symbol: string
   livePoints: PricePoint[]
   portfolio: Portfolio | null
@@ -24,16 +24,6 @@ type Props = {
   openOrders?: ConditionalOrder[]
   alerts?: PriceAlert[]
   activeAlerts?: PriceAlert[]
-  orderStatusFilter?: OrderStatus
-  onOrderStatusFilterChange?: (status: OrderStatus | undefined) => void
-  alertStatusFilter?: AlertStatus
-  onAlertStatusFilterChange?: (status: AlertStatus | undefined) => void
-  hasMoreOrders?: boolean
-  loadingMoreOrders?: boolean
-  onLoadMoreOrders?: () => void
-  hasMoreAlerts?: boolean
-  loadingMoreAlerts?: boolean
-  onLoadMoreAlerts?: () => void
   browserNotifications?: boolean
   onToggleBrowserNotifications?: () => void
   onTraded: () => void

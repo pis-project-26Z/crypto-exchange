@@ -17,6 +17,7 @@ import com.pis.cryptoexchange.domain.portfolio.Holding;
 import com.pis.cryptoexchange.domain.portfolio.Portfolio;
 import com.pis.cryptoexchange.domain.portfolio.Trade;
 import com.pis.cryptoexchange.domain.portfolio.TradeSide;
+import com.pis.cryptoexchange.infrastructure.persistence.pagination.JdbcKeysetQuery;
 import com.pis.cryptoexchange.interfaces.outgoing.portfolio.PortfolioRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -182,34 +183,8 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 	@Override
 	public List<Trade> findTrades(final long userId, final @Nullable String symbol,
 			final @Nullable TradeSide side, final CursorPageRequest page) {
-		final var sql = new StringBuilder(FIND_TRADES_BASE);
-		if (symbol != null) {
-			sql.append("  AND symbol = :symbol\n");
-		}
-		if (side != null) {
-			sql.append("  AND side = :side\n");
-		}
-		final var cursor = page.cursor();
-		if (cursor != null) {
-			sql.append("  AND (executed_at, id) < (:cursorTime, :cursorId)\n");
-		}
-		sql.append("ORDER BY executed_at DESC, id DESC\nLIMIT :limit\n");
-
-		var statement = jdbcClient.sql(sql.toString())
-				.param("userId", userId)
-				.param("limit", page.fetchLimit());
-		if (symbol != null) {
-			statement = statement.param("symbol", symbol);
-		}
-		if (side != null) {
-			statement = statement.param("side", side.name());
-		}
-		if (cursor != null) {
-			statement = statement
-					.param("cursorTime", OffsetDateTime.ofInstant(cursor.timestamp(), ZoneOffset.UTC))
-					.param("cursorId", cursor.id());
-		}
-		return statement.query(JdbcPortfolioRepository::mapTrade).list();
+		return JdbcKeysetQuery.query(jdbcClient, FIND_TRADES_BASE, "executed_at", userId, symbol,
+				"side", side, page, JdbcPortfolioRepository::mapTrade);
 	}
 
 	private List<Holding> findHoldings(final long userId) {
