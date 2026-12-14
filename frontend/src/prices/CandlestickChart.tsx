@@ -7,6 +7,7 @@ import type { ChartCandle } from './history'
 import { buildTradeMarkers } from './tradeMarkers'
 import { TradeMarkers, TradeMarkerTooltip } from './TradeMarkers'
 import { VolumeBars } from './VolumeBars'
+import type { PriceLevel } from './LineChart'
 
 type Props = {
   candles: ChartCandle[]
@@ -15,6 +16,7 @@ type Props = {
   formatX?: (time: number) => string
   averageBuyPrice?: number
   trades?: Trade[]
+  priceLevels?: PriceLevel[]
 }
 
 export function CandlestickChart({
@@ -24,6 +26,7 @@ export function CandlestickChart({
   formatX = formatTime,
   averageBuyPrice,
   trades = [],
+  priceLevels = [],
 }: Props) {
   const { containerRef, width, height } = useChartSize()
   // Store the candle open time so the hover tooltip stays anchored as new ticks arrive
@@ -128,6 +131,20 @@ export function CandlestickChart({
             )
           })}
         </g>
+        {priceLevels
+          .filter((level) => level.price >= yMin && level.price <= yMax)
+          .map((level) => {
+            const levelY = y(level.price)
+            const labelY = levelY - priceTop >= 16 ? levelY - 4 : levelY + 12
+            return (
+              <g key={level.id} className={`price-level ${level.tone}`} data-testid="price-level-line">
+                <line x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={levelY} y2={levelY} />
+                <text x={MARGIN.left + 4} y={labelY}>
+                  {level.label}
+                </text>
+              </g>
+            )
+          })}
         {averageBuyPrice !== undefined && (
           <AvgPriceLine
             averageBuyPrice={averageBuyPrice}

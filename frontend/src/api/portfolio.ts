@@ -5,11 +5,13 @@ export type TradeSide = 'BUY' | 'SELL'
 export type Holding = {
   symbol: string
   quantity: number
+  reservedQuantity?: number
   averagePrice: number
 }
 
 export type Portfolio = {
   cash: number
+  reservedCash?: number
   holdings: Holding[]
 }
 

@@ -28,5 +28,10 @@ export function valuePortfolio(portfolio: Portfolio, prices: Record<string, numb
   })
   const holdingsValue = holdings.reduce((sum, row) => sum + (row.value ?? row.cost), 0)
   const unrealizedProfit = holdings.reduce((sum, row) => sum + (row.profit ?? 0), 0)
-  return { holdings, holdingsValue, totalValue: portfolio.cash + holdingsValue, unrealizedProfit }
+  return {
+    holdings,
+    holdingsValue,
+    totalValue: portfolio.cash + (portfolio.reservedCash ?? 0) + holdingsValue,
+    unrealizedProfit,
+  }
 }

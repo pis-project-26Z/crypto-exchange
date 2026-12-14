@@ -9,6 +9,13 @@ import { TradeMarkers, TradeMarkerTooltip } from './TradeMarkers'
 import type { PricePoint } from './usePriceStream'
 import { VolumeBars } from './VolumeBars'
 
+export type PriceLevel = {
+  id: string
+  label: string
+  price: number
+  tone: 'buy' | 'sell' | 'alert'
+}
+
 type Props = {
   points: PricePoint[]
   label: string
@@ -17,6 +24,7 @@ type Props = {
   candles?: ChartCandle[]
   averageBuyPrice?: number
   trades?: Trade[]
+  priceLevels?: PriceLevel[]
 }
 
 export function LineChart({
@@ -27,6 +35,7 @@ export function LineChart({
   candles = [],
   averageBuyPrice,
   trades = [],
+  priceLevels = [],
 }: Props) {
   const { containerRef, width, height } = useChartSize()
   // The hovered time, not the point index, so the tooltip stays on its point while new points arrive
@@ -113,6 +122,20 @@ export function LineChart({
           d={`${line}L${x(lastTime).toFixed(1)},${priceTop + priceHeight}L${x(firstTime).toFixed(1)},${priceTop + priceHeight}Z`}
         />
         <path className="line" d={line} />
+        {priceLevels
+          .filter((level) => level.price >= yMin && level.price <= yMax)
+          .map((level) => {
+            const levelY = y(level.price)
+            const labelY = levelY - priceTop >= 16 ? levelY - 4 : levelY + 12
+            return (
+              <g key={level.id} className={`price-level ${level.tone}`} data-testid="price-level-line">
+                <line x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={levelY} y2={levelY} />
+                <text x={MARGIN.left + 4} y={labelY}>
+                  {level.label}
+                </text>
+              </g>
+            )
+          })}
         {averageBuyPrice !== undefined && (
           <AvgPriceLine
             averageBuyPrice={averageBuyPrice}

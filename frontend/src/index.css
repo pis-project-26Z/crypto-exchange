@@ -14,6 +14,7 @@
   --on-marker: #14233b;
   --up: #0e7c55;
   --down: #c8372d;
+  --alert: #a66c00;
   --avg: #a66c00;
   --cash: #b3bfd0;
   --series-1: #257de0;
@@ -53,6 +54,7 @@
     --on-marker: #14233b;
     --up: #3cc48e;
     --down: #ff7a6e;
+    --alert: #f2cf3d;
     --avg: #f2cf3d;
     --cash: #50668c;
     --series-1: #338ced;
@@ -124,8 +126,22 @@ button:disabled {
   font-weight: 600;
 }
 
+.danger {
+  border-color: color-mix(in srgb, var(--down) 45%, transparent);
+  background: color-mix(in srgb, var(--down) 10%, var(--sheet));
+  color: var(--down);
+  font-weight: 600;
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--down);
+  border-color: var(--down);
+  color: #fff;
+}
+
 @media (prefers-color-scheme: dark) {
-  .primary {
+  .primary,
+  .danger:hover:not(:disabled) {
     color: #0f2140;
   }
 }
@@ -279,6 +295,12 @@ button:disabled {
   align-items: start;
 }
 
+.market-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
 .market-head {
   display: flex;
   align-items: flex-end;
@@ -423,6 +445,40 @@ button:disabled {
   fill: var(--pen);
   stroke: var(--paper);
   stroke-width: 2;
+}
+
+.chart .price-level line {
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
+
+.chart .price-level text {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chart .price-level.buy line {
+  stroke: var(--up);
+}
+
+.chart .price-level.buy text {
+  fill: var(--up);
+}
+
+.chart .price-level.sell line {
+  stroke: var(--down);
+}
+
+.chart .price-level.sell text {
+  fill: var(--down);
+}
+
+.chart .price-level.alert line {
+  stroke: var(--alert);
+}
+
+.chart .price-level.alert text {
+  fill: var(--alert);
 }
 
 .chart .candle.up .wick {
@@ -956,6 +1012,152 @@ button.link {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+
+.ticket-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ticket-kinds button {
+  padding: 5px 4px;
+  font-size: 12px;
+}
+
+.ticket-hint {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.oco-fields,
+.trailing-fields,
+.tp-sl-box {
+  display: grid;
+  gap: 10px;
+}
+
+.tp-sl-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preset-row button {
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.preset-row button:hover {
+  color: var(--ink);
+  border-color: var(--pen);
+}
+
+.orders-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.orders-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panel-empty,
+.panel-feedback {
+  font-size: 13px;
+}
+
+.alerts-tab {
+  display: grid;
+  gap: 12px;
+}
+
+.alert-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.alert-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+}
+
+.badge {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.small-action {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.browser-notif-toggle {
+  font-size: 13px;
+  padding: 4px 10px;
+}
+
+.toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100vw - 40px));
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--pen);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 35, 59, 0.14);
+  font-size: 13px;
+}
+
+.toast.order {
+  border-left-color: var(--up);
+}
+
+.toast.alert {
+  border-left-color: var(--alert);
+}
+
+.toast-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.toast-close {
+  padding: 0 6px;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .app-version {

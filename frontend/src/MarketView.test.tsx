@@ -83,4 +83,50 @@ describe('MarketView', () => {
     expect(screen.getByRole('button', { name: 'Buy 0.25 BTC at $103.00' })).toBeTruthy()
     expect(container.querySelector('path.line')).toBeNull()
   })
+
+  it('draws price level lines on the chart for open Limit, OCO, Trailing Stop orders and active alerts', async () => {
+    vi.mocked(fetchHistory).mockResolvedValue([
+      { openTime: '2026-12-04T12:00:00Z', open: 55000, high: 66000, low: 54000, close: 55000, volume: 1 },
+      { openTime: '2026-12-04T12:01:00Z', open: 55000, high: 66000, low: 54000, close: 66000, volume: 1 },
+    ])
+    render(
+      <MarketView
+        symbol="BTCUSDT"
+        livePoints={[{ time: Date.parse('2026-12-04T12:02:10Z'), price: 61000 }]}
+        portfolio={{ cash: 80000, reservedCash: 5805.8, holdings: [{ symbol: 'BTCUSDT', quantity: 0.2, reservedQuantity: 0.1, averagePrice: 60000 }] }}
+        orders={[
+          {
+            id: 1, symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, stopPrice: null, trailPercent: null,
+            peakPrice: null, quantity: 0.1, reservedCash: 5805.8, reservedQuantity: 0, status: 'OPEN',
+            filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T12:00:00Z', filledAt: null,
+          },
+          {
+            id: 2, symbol: 'BTCUSDT', type: 'OCO', targetPrice: 64000, stopPrice: 56000, trailPercent: null,
+            peakPrice: null, quantity: 0.05, reservedCash: 0, reservedQuantity: 0.05, status: 'OPEN',
+            filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T12:00:00Z', filledAt: null,
+          },
+          {
+            id: 3, symbol: 'BTCUSDT', type: 'TRAILING_STOP', targetPrice: null, stopPrice: 58800, trailPercent: 2,
+            peakPrice: 60000, quantity: 0.05, reservedCash: 0, reservedQuantity: 0.05, status: 'OPEN',
+            filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T12:00:00Z', filledAt: null,
+          },
+        ]}
+        alerts={[
+          {
+            id: 4, symbol: 'BTCUSDT', condition: 'ABOVE', targetPrice: 62500, status: 'ACTIVE',
+            triggeredPrice: null, createdAt: '2026-12-04T12:00:00Z', triggeredAt: null,
+          },
+        ]}
+        onTraded={vi.fn()}
+      />,
+    )
+
+    await waitFor(() => expect(screen.getAllByTestId('price-level-line')).toHaveLength(5))
+    const texts = screen.getAllByTestId('price-level-line').map((el) => el.textContent)
+    expect(texts).toContain('Limit Buy $58,000.00')
+    expect(texts).toContain('TP $64,000.00')
+    expect(texts).toContain('SL $56,000.00')
+    expect(texts).toContain('Trail -2% · $59,780.00')
+    expect(texts).toContain('Alert ≥ $62,500.00')
+  })
 })

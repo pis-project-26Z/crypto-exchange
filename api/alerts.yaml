@@ -1,0 +1,174 @@
+openapi: 3.0.3
+
+info:
+  title: Alerts
+  version: 0.1.0
+  description: User price alerts evaluated against live Binance prices.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Alerts
+    description: Price alerts of the logged-in user.
+
+paths:
+  /alerts:
+    get:
+      tags: [Alerts]
+      operationId: getAlerts
+      summary: Get price alerts, newest first
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 20
+            example: BTCUSDT
+      responses:
+        '200':
+          $ref: '#/components/responses/PriceAlertListResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+    post:
+      tags: [Alerts]
+      operationId: createAlert
+      summary: Create a price alert
+      requestBody:
+        $ref: '#/components/requestBodies/PriceAlertRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/PriceAlertResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+
+  /alerts/{alertId}:
+    delete:
+      tags: [Alerts]
+      operationId: deleteAlert
+      summary: Delete a price alert
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            example: 5
+      responses:
+        '204':
+          description: Alert deleted.
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+        '404':
+          $ref: '#/components/responses/AlertNotFoundError'
+
+components:
+  requestBodies:
+    PriceAlertRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PriceAlertRequest'
+
+  responses:
+    PriceAlertResponse:
+      description: The price alert.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PriceAlert'
+
+    PriceAlertListResponse:
+      description: Price alerts, newest first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PriceAlertList'
+
+    AlertNotFoundError:
+      description: No price alert with this id belongs to the logged-in user (`ALERT_NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+  schemas:
+    AlertCondition:
+      type: string
+      enum: [ABOVE, BELOW]
+      example: ABOVE
+
+    AlertStatus:
+      type: string
+      enum: [ACTIVE, TRIGGERED]
+      example: ACTIVE
+
+    PriceAlertRequest:
+      type: object
+      required: [symbol, condition, targetPrice]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        condition:
+          $ref: '#/components/schemas/AlertCondition'
+        targetPrice:
+          type: number
+          description: Target price in USD. Must be positive.
+          example: 105000
+
+    PriceAlert:
+      type: object
+      required: [id, symbol, condition, targetPrice, status, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 5
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        condition:
+          $ref: '#/components/schemas/AlertCondition'
+        targetPrice:
+          type: number
+          example: 105000
+        status:
+          $ref: '#/components/schemas/AlertStatus'
+        triggeredPrice:
+          type: number
+          nullable: true
+          example: 105012.40
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-04T12:00:00Z'
+        triggeredAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-04T12:30:00Z'
+
+    PriceAlertList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceAlert'

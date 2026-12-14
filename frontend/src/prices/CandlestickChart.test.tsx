@@ -102,4 +102,24 @@ describe('CandlestickChart', () => {
     fireEvent.blur(cluster)
     expect(screen.queryByTestId('trade-tooltip')).toBeNull()
   })
+
+  it('draws in-range price level overlays and skips out-of-range ones', () => {
+    render(
+      <CandlestickChart
+        candles={candles}
+        label="Bitcoin (BTC)"
+        unit="BTC"
+        priceLevels={[
+          { id: 'tp', price: 105.9, label: 'TP $105.90', tone: 'buy' },
+          { id: 'sl', price: 100, label: 'SL $100.00', tone: 'sell' },
+          { id: 'far', price: 200, label: 'Alert $200.00', tone: 'alert' },
+        ]}
+      />,
+    )
+
+    const levels = screen.getAllByTestId('price-level-line')
+    expect(levels).toHaveLength(2)
+    expect(levels[0].textContent).toContain('TP $105.90')
+    expect(levels[1].textContent).toContain('SL $100.00')
+  })
 })

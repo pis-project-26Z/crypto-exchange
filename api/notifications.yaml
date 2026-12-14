@@ -1,0 +1,46 @@
+openapi: 3.0.3
+
+info:
+  title: Notifications
+  version: 0.1.0
+  description: Real-time Server-Sent Events notifications for filled orders and triggered price alerts.
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Notifications
+    description: Real-time notifications of the logged-in user.
+
+paths:
+  /notifications/stream:
+    get:
+      tags: [Notifications]
+      operationId: streamNotifications
+      summary: Stream live notifications for the logged-in user
+      description: |
+        Server-Sent Events stream scoped to the logged-in user. Emits `order_filled` events when a
+        conditional order executes and `price_alert` events when a price alert triggers.
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationStreamResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+
+components:
+  responses:
+    NotificationStreamResponse:
+      description: Stream of `order_filled` and `price_alert` events.
+      content:
+        text/event-stream:
+          schema:
+            $ref: '#/components/schemas/NotificationStream'
+
+  schemas:
+    NotificationStream:
+      type: string
+      description: Server-Sent Events stream of user notifications.
