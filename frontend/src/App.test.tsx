@@ -146,4 +146,22 @@ describe('App', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss notification' })[0])
     expect(screen.queryByText('Take-Profit filled (OCO)')).toBeNull()
   })
+
+  it('requests browser notification permission when toggling browser alerts on and off', async () => {
+    const requestPermission = vi.fn().mockResolvedValue('granted')
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission })
+    vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
+    render(<App />)
+    await screen.findByText('dev@example.com')
+    await emitPrices()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Price alerts (0)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enable browser alerts' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Browser alerts: On' })).toBeTruthy())
+    expect(requestPermission).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser alerts: On' }))
+    expect(screen.getByRole('button', { name: 'Enable browser alerts' })).toBeTruthy()
+  })
 })

@@ -218,4 +218,29 @@ class OrderServiceTest {
 		softly.assertThatThrownBy(() -> orderService.cancel(USER_ID, 1L)).isInstanceOf(OrderNotFoundException.class);
 		softly.assertThatThrownBy(() -> orderService.cancel(USER_ID, 2L)).isInstanceOf(OrderNotOpenException.class);
 	}
+
+	@Test
+	void testEvaluateTrigger_shouldMatchConditionsForEveryOrderType(final SoftAssertions softly) {
+		final var limitBuy = new ConditionalOrder(1L, USER_ID, BTC, OrderType.LIMIT_BUY, new BigDecimal("58000"), null,
+				null, null, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO, OrderStatus.OPEN, null, null, null, NOW, null);
+		final var limitSell = new ConditionalOrder(2L, USER_ID, BTC, OrderType.LIMIT_SELL, new BigDecimal("65000"), null,
+				null, null, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE, OrderStatus.OPEN, null, null, null, NOW, null);
+		final var oco = new ConditionalOrder(3L, USER_ID, BTC, OrderType.OCO, new BigDecimal("65000"), new BigDecimal("55000"),
+				null, null, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE, OrderStatus.OPEN, null, null, null, NOW, null);
+		final var trailing = new ConditionalOrder(4L, USER_ID, BTC, OrderType.TRAILING_STOP, null, new BigDecimal("58000"),
+				new BigDecimal("2"), new BigDecimal("59183"), BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE, OrderStatus.OPEN,
+				null, null, null, NOW, null);
+
+		softly.assertThat(limitBuy.evaluateTrigger(new BigDecimal("58001"))).isNull();
+		softly.assertThat(limitBuy.evaluateTrigger(new BigDecimal("58000"))).isEqualTo(OrderFillTrigger.LIMIT);
+		softly.assertThat(limitSell.evaluateTrigger(new BigDecimal("64999"))).isNull();
+		softly.assertThat(limitSell.evaluateTrigger(new BigDecimal("65000"))).isEqualTo(OrderFillTrigger.LIMIT);
+		softly.assertThat(oco.evaluateTrigger(new BigDecimal("60000"))).isNull();
+		softly.assertThat(oco.evaluateTrigger(new BigDecimal("65000"))).isEqualTo(OrderFillTrigger.TAKE_PROFIT);
+		softly.assertThat(oco.evaluateTrigger(new BigDecimal("55000"))).isEqualTo(OrderFillTrigger.STOP_LOSS);
+		softly.assertThat(trailing.evaluateTrigger(new BigDecimal("58001"))).isNull();
+		softly.assertThat(trailing.evaluateTrigger(new BigDecimal("58000"))).isEqualTo(OrderFillTrigger.TRAILING_STOP);
+		softly.assertThat(OrderType.LIMIT_BUY.side()).isEqualTo(TradeSide.BUY);
+		softly.assertThat(OrderType.OCO.side()).isEqualTo(TradeSide.SELL);
+	}
 }

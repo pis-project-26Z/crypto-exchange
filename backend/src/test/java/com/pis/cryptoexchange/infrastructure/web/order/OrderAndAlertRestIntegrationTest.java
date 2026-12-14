@@ -183,6 +183,42 @@ class OrderAndAlertRestIntegrationTest {
 
 		softly.assertThat(status(delete(session, "/api/alerts/" + alert.getId()))).isEqualTo(HttpStatus.NO_CONTENT);
 		softly.assertThat(status(delete(session, "/api/alerts/" + alert.getId()))).isEqualTo(HttpStatus.NOT_FOUND);
+		softly.assertThat(status(post(session, "/api/alerts", """
+				{"symbol": "ETHUSDT", "condition": "BELOW", "targetPrice": 0}
+				"""))).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void testCancelAndStopLossLegAndErrors_shouldHandleFullOrderErrorMatrix(final SoftAssertions softly) {
+		priceUseCase.update(new Price("BTCUSDT", new BigDecimal("60000"), Instant.now()));
+		final var session = TestSession.loggedIn(mvc);
+		softly.assertThat(status(post(session, "/api/trades", """
+				{"symbol": "BTCUSDT", "side": "BUY", "quantity": 0.2}
+				"""))).isEqualTo(HttpStatus.CREATED);
+
+		// Cancel an open LIMIT_BUY -> 204 and refund cash
+		final var limitBuy = body(post(session, "/api/orders", """
+				{"symbol": "BTCUSDT", "type": "LIMIT_BUY", "targetPrice": 50000, "quantity": 0.1}
+				"""), OrderRest.class);
+		softly.assertThat(status(delete(session, "/api/orders/" + limitBuy.getId()))).isEqualTo(HttpStatus.NO_CONTENT);
+		// Cancelling again -> 409 ORDER_NOT_OPEN; unknown id -> 404 ORDER_NOT_FOUND
+		softly.assertThat(status(delete(session, "/api/orders/" + limitBuy.getId()))).isEqualTo(HttpStatus.CONFLICT);
+		softly.assertThat(status(delete(session, "/api/orders/999999"))).isEqualTo(HttpStatus.NOT_FOUND);
+
+		// Partial OCO sell fills on STOP_LOSS leg, keeping remaining 0.1 BTC holding
+		final var oco = body(post(session, "/api/orders", """
+				{"symbol": "BTCUSDT", "type": "OCO", "targetPrice": 70000, "stopPrice": 55000, "quantity": 0.1}
+				"""), OrderRest.class);
+		priceUseCase.update(new Price("BTCUSDT", new BigDecimal("54000"), Instant.now()));
+
+		final var filled = body(get(session, "/api/orders?symbol=BTCUSDT&status=FILLED"), OrderListRest.class);
+		softly.assertThat(filled.getData()).anySatisfy(order -> {
+			softly.assertThat(order.getId()).isEqualTo(oco.getId());
+			softly.assertThat(order.getFilledTrigger()).isEqualTo(OrderFillTriggerRest.STOP_LOSS);
+		});
+		final var portfolio = body(get(session, "/api/portfolio"), PortfolioRest.class);
+		softly.assertThat(portfolio.getHoldings()).singleElement().satisfies(holding ->
+				softly.assertThat(holding.getQuantity()).isEqualByComparingTo("0.1"));
 	}
 
 	@Test

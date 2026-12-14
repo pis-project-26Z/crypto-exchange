@@ -237,4 +237,37 @@ describe('TradeForm', () => {
       }),
     )
   })
+
+  it('rejects OCO when Stop-Loss is not below Take-Profit and fills presets on buy and sell', async () => {
+    render(
+      <TradeForm
+        symbol="BTCUSDT"
+        price={60000}
+        availableCash={10010}
+        availableQuantity={0.4}
+        onTraded={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: '50%' }))
+    expect((screen.getByLabelText('Amount in USD') as HTMLInputElement).value).toBe('5000')
+
+    fireEvent.click(screen.getByRole('button', { name: 'BTC' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Max' }))
+    expect(Number((screen.getByLabelText('Quantity of BTC') as HTMLInputElement).value)).toBeGreaterThan(0.16)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sell' }))
+    fireEvent.click(screen.getByRole('button', { name: 'USD' }))
+    fireEvent.click(screen.getByRole('button', { name: '25%' }))
+    expect((screen.getByLabelText('Amount in USD') as HTMLInputElement).value).toBe('6000')
+
+    fireEvent.click(screen.getByRole('button', { name: 'OCO' }))
+    fireEvent.change(screen.getByLabelText('Take-Profit price in USD'), { target: { value: '50000' } })
+    fireEvent.change(screen.getByLabelText('Stop-Loss price in USD'), { target: { value: '55000' } })
+    fireEvent.change(screen.getByLabelText('Quantity of BTC'), { target: { value: '0.1' } })
+    fireEvent.submit(screen.getByRole('form', { name: 'BTC order' }))
+
+    expect(screen.getByRole('alert').textContent).toContain('Take-Profit price must be higher than Stop-Loss price')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
 })

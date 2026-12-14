@@ -96,4 +96,22 @@ class PriceAlertServiceTest {
 		softly.assertThatThrownBy(() -> alertService.delete(USER_ID, 99L))
 				.isInstanceOf(AlertNotFoundException.class);
 	}
+
+	@Test
+	void testCreateAndTrigger_whenBelowConditionCrossed_shouldTriggerAndDeleteRemovesActiveIndex(final SoftAssertions softly) {
+		when(alertRepository.create(any())).thenAnswer(call -> call.<PriceAlert>getArgument(0).withId(8L));
+		when(alertRepository.markTriggered(8L, new BigDecimal("149"), NOW)).thenReturn(true);
+		when(alertRepository.deleteByIdAndUserId(8L, USER_ID)).thenReturn(true);
+
+		alertService.create(USER_ID, new CreateAlertCommand(BTC, AlertCondition.BELOW, new BigDecimal("150")));
+		alertService.onPriceUpdated(new PriceUpdatedEvent(new Price(BTC, new BigDecimal("151"), NOW)));
+		verify(alertRepository, never()).markTriggered(eq(8L), any(), any());
+
+		alertService.onPriceUpdated(new PriceUpdatedEvent(new Price(BTC, new BigDecimal("149"), NOW)));
+		verify(notificationPublisher).publish(eq(USER_ID), eq(new UserNotification.PriceAlertTriggered(
+				8L, BTC, AlertCondition.BELOW, new BigDecimal("150"), new BigDecimal("149"), NOW)));
+
+		alertService.delete(USER_ID, 8L);
+		softly.assertThat(AlertCondition.BELOW.isTriggeredBy(new BigDecimal("150"), new BigDecimal("150"))).isTrue();
+	}
 }

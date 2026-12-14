@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TradeError } from './portfolio'
 import { cancelOrder, createOrder, fetchOrders } from './orders'
 
 afterEach(() => {
@@ -12,6 +13,7 @@ describe('orders api', () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 1 }), { status: 201 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -19,12 +21,33 @@ describe('orders api', () => {
     expect(await fetchOrders('BTCUSDT')).toEqual([])
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/orders?symbol=BTCUSDT')
 
+    expect(await fetchOrders()).toEqual([])
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/orders')
+
     await createOrder({ symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, quantity: 0.1 })
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/orders')
-    expect((fetchMock.mock.calls[1][1].headers as Headers).get('X-XSRF-TOKEN')).toBe('token-123')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/orders')
+    expect((fetchMock.mock.calls[2][1].headers as Headers).get('X-XSRF-TOKEN')).toBe('token-123')
 
     await cancelOrder(1)
-    expect(fetchMock.mock.calls[2][0]).toBe('/api/orders/1')
-    expect(fetchMock.mock.calls[2][1].method).toBe('DELETE')
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/orders/1')
+    expect(fetchMock.mock.calls[3][1].method).toBe('DELETE')
+  })
+
+  it('throws readable errors when order requests fail', async () => {
+    document.cookie = 'XSRF-TOKEN=token-123'
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: 'INSUFFICIENT_FUNDS', message: 'Not enough cash' }), { status: 422 }),
+      )
+      .mockResolvedValueOnce(new Response('bad', { status: 409 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchOrders()).rejects.toThrow('Unexpected response 500')
+    await expect(createOrder({ symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, quantity: 1 })).rejects.toThrow(
+      TradeError,
+    )
+    await expect(cancelOrder(9)).rejects.toMatchObject({ code: 'UNKNOWN' })
   })
 })
