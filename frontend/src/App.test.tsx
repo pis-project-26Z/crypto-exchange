@@ -39,6 +39,7 @@ async function emitPrices() {
 
 beforeEach(() => {
   window.location.hash = ''
+  window.localStorage.clear()
   FakeEventSource.instances = []
   vi.stubGlobal('EventSource', FakeEventSource)
 })
@@ -79,16 +80,29 @@ describe('App', () => {
     expect(window.location.hash).toBe('#/market/ETHUSDT')
   })
 
-  it('shows the total value on the account button and opens the portfolio from it', async () => {
+  it('shows market USD and toggleable asset balances on market tabs and opens the portfolio with total value', async () => {
     vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
     render(<App />)
     const account = await screen.findByRole('button', { name: /dev@example.com/ })
     await emitPrices()
 
-    expect(account.textContent).toContain('$96,200.00')
+    const balances = screen.getByRole('group', { name: 'BTC market balances' })
+    expect(balances.textContent).toContain('$90,000.00')
+    const toggle = screen.getByRole('button', { name: 'BTC balance, switch to USD' })
+    expect(toggle.textContent).toContain('0.1 BTC')
+    expect(account.textContent).toContain('Portfolio')
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'BTC balance, switch to BTC' }).textContent).toContain('$6,200.00')
+    expect(window.localStorage.getItem('cryptoexchange.holdingDisplayMode')).toBe('usd')
+
+    // Selected USD mode persists when switching to ETH
+    fireEvent.click(screen.getByRole('button', { name: 'ETH' }))
+    expect(screen.getByRole('button', { name: 'ETH balance, switch to ETH' }).textContent).toContain('$0.00')
 
     fireEvent.click(account)
 
+    expect(account.textContent).toContain('$96,200.00')
     expect(screen.getByRole('region', { name: 'Portfolio value' }).textContent).toContain('$96,200.00')
     expect(screen.getByRole('heading', { name: 'Trade history' })).toBeTruthy()
     expect(window.location.hash).toBe('#/portfolio')

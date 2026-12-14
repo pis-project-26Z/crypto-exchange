@@ -4,6 +4,7 @@ import { MarketView } from './MarketView'
 import { ToastStack } from './notifications/ToastStack'
 import { useNotifications } from './notifications/useNotifications'
 import { useOrdersAndAlerts } from './orders/useOrdersAndAlerts'
+import { MarketBalance, type HoldingDisplayMode } from './portfolio/MarketBalance'
 import { PortfolioView } from './portfolio/PortfolioView'
 import { usePortfolio } from './portfolio/usePortfolio'
 import { valuePortfolio } from './portfolio/valuation'
@@ -17,6 +18,16 @@ type Props = {
   onLogout: () => void
 }
 
+const HOLDING_DISPLAY_STORAGE_KEY = 'cryptoexchange.holdingDisplayMode'
+
+function readHoldingDisplayMode(): HoldingDisplayMode {
+  try {
+    return window.localStorage.getItem(HOLDING_DISPLAY_STORAGE_KEY) === 'usd' ? 'usd' : 'asset'
+  } catch {
+    return 'asset'
+  }
+}
+
 export function Dashboard({ user, onLogout }: Props) {
   const { series, connected } = usePriceStream()
   const { portfolio, trades, reload: reloadPortfolio } = usePortfolio()
@@ -24,7 +35,20 @@ export function Dashboard({ user, onLogout }: Props) {
   const [browserNotifications, setBrowserNotifications] = useState(
     () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
   )
+  const [holdingDisplayMode, setHoldingDisplayMode] = useState<HoldingDisplayMode>(readHoldingDisplayMode)
   const [route, navigate] = useHashRoute()
+
+  const toggleHoldingDisplayMode = useCallback(() => {
+    setHoldingDisplayMode((current) => {
+      const next: HoldingDisplayMode = current === 'asset' ? 'usd' : 'asset'
+      try {
+        window.localStorage.setItem(HOLDING_DISPLAY_STORAGE_KEY, next)
+      } catch {
+        // Ignore storage restrictions (e.g. private mode)
+      }
+      return next
+    })
+  }, [])
 
   const reloadAll = useCallback(() => {
     reloadPortfolio()
@@ -95,6 +119,15 @@ export function Dashboard({ user, onLogout }: Props) {
           ))}
         </nav>
         <div className="account-area">
+          {route.page === 'market' && selectedSymbol && (
+            <MarketBalance
+              symbol={selectedSymbol}
+              portfolio={portfolio}
+              latestPrice={latestPrices[selectedSymbol]}
+              holdingDisplayMode={holdingDisplayMode}
+              onToggleHoldingDisplayMode={toggleHoldingDisplayMode}
+            />
+          )}
           <button
             type="button"
             className="account"
@@ -103,7 +136,13 @@ export function Dashboard({ user, onLogout }: Props) {
             onClick={() => navigate({ page: 'portfolio' })}
           >
             <span>{user.email}</span>
-            <strong>{portfolio ? formatPrice(valuePortfolio(portfolio, latestPrices).totalValue) : '–'}</strong>
+            <strong>
+              {route.page === 'market' && selectedSymbol
+                ? 'Portfolio'
+                : portfolio
+                  ? formatPrice(valuePortfolio(portfolio, latestPrices).totalValue)
+                  : '–'}
+            </strong>
           </button>
           <button type="button" className="quiet header-logout" onClick={onLogout}>
             Log out

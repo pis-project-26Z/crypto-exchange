@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayName, formatVolume } from './format'
+import { displayName, formatQuantity, formatVolume } from './format'
 
 describe('displayName', () => {
   it('names known currencies', () => {
@@ -17,5 +17,13 @@ describe('formatVolume', () => {
     expect(formatVolume(12.345)).toBe('12.35')
     expect(formatVolume(12_340)).toBe('12.34K')
     expect(formatVolume(2_500_000)).toBe('2.5M')
+  })
+})
+
+describe('formatQuantity', () => {
+  it('formats crypto quantities up to 8 decimals without trailing zeros', () => {
+    expect(formatQuantity(0)).toBe('0')
+    expect(formatQuantity(0.1)).toBe('0.1')
+    expect(formatQuantity(1234.00012345)).toBe('1,234.00012345')
   })
 })
