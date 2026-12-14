@@ -193,7 +193,7 @@ components:
 
     Holding:
       type: object
-      required: [symbol, quantity, averagePrice]
+      required: [symbol, quantity, reservedQuantity, averagePrice]
       properties:
         symbol:
           type: string
@@ -202,6 +202,10 @@ components:
         quantity:
           type: number
           example: 0.05
+        reservedQuantity:
+          type: number
+          description: Quantity currently reserved by open sell, stop-loss or take-profit orders.
+          example: 0.02
         averagePrice:
           type: number
           description: Average purchase price per unit, including the buy fees.
@@ -209,12 +213,16 @@ components:
 
     Portfolio:
       type: object
-      required: [cash, holdings]
+      required: [cash, reservedCash, holdings]
       properties:
         cash:
           type: number
-          description: Dollars available.
+          description: Dollars available for new trades and orders.
           example: 96990.82
+        reservedCash:
+          type: number
+          description: Dollars currently reserved by open limit buy orders.
+          example: 500.50
         holdings:
           type: array
           items:

@@ -1,0 +1,272 @@
+openapi: 3.0.3
+
+info:
+  title: Orders
+  version: 0.1.0
+  description: |
+    Conditional orders evaluated against live Binance prices:
+    - `LIMIT_BUY`: buys when live price drops to or below `targetPrice` (reserves cash including fee).
+    - `LIMIT_SELL`: sells when live price rises to or above `targetPrice` (reserves holdings).
+    - `OCO`: One-Cancels-the-Other exit pairing a Take-Profit (`targetPrice`) and Stop-Loss (`stopPrice`)
+      on a single reserved holding quantity; whichever triggers first fills and cancels the other leg.
+    - `TRAILING_STOP`: moving stop-loss that tracks the highest price (`peakPrice`) and sells when the
+      live price drops by `trailPercent`% from that peak (reserves holdings).
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local
+
+security:
+  - sessionAuth: []
+
+tags:
+  - name: Orders
+    description: Conditional orders of the logged-in user.
+
+paths:
+  /orders:
+    get:
+      tags: [Orders]
+      operationId: getOrders
+      summary: Get conditional orders, newest first
+      parameters:
+        - name: symbol
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 20
+            example: BTCUSDT
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+      responses:
+        '200':
+          $ref: '#/components/responses/OrderListResponse'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Place a conditional order
+      requestBody:
+        $ref: '#/components/requestBodies/OrderRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/OrderResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+        '422':
+          $ref: '#/components/responses/OrderRejectedError'
+        '503':
+          $ref: '#/components/responses/PriceUnavailableError'
+
+  /orders/{orderId}:
+    delete:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Cancel an open conditional order
+      description: Cancels an `OPEN` order owned by the logged-in user and releases its reservation.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            example: 12
+      responses:
+        '204':
+          description: Order cancelled.
+        '401':
+          $ref: 'common.yaml#/components/responses/UnauthorizedError'
+        '403':
+          $ref: 'common.yaml#/components/responses/CsrfError'
+        '404':
+          $ref: '#/components/responses/OrderNotFoundError'
+        '409':
+          $ref: '#/components/responses/OrderNotOpenError'
+
+components:
+  requestBodies:
+    OrderRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrderRequest'
+
+  responses:
+    OrderResponse:
+      description: The conditional order.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Order'
+
+    OrderListResponse:
+      description: Conditional orders, newest first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OrderList'
+
+    OrderRejectedError:
+      description: The order cannot be placed (`INSUFFICIENT_FUNDS`, `INSUFFICIENT_HOLDINGS`, `AMOUNT_TOO_SMALL`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+    PriceUnavailableError:
+      description: No live price received yet for the currency (`PRICE_UNAVAILABLE`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+    OrderNotFoundError:
+      description: No order with this id belongs to the logged-in user (`ORDER_NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+    OrderNotOpenError:
+      description: The order is already filled or cancelled (`ORDER_NOT_OPEN`).
+      content:
+        application/json:
+          schema:
+            $ref: 'common.yaml#/components/schemas/Error'
+
+  schemas:
+    OrderType:
+      type: string
+      enum: [LIMIT_BUY, LIMIT_SELL, OCO, TRAILING_STOP]
+      example: OCO
+
+    OrderStatus:
+      type: string
+      enum: [OPEN, FILLED, CANCELLED]
+      example: OPEN
+
+    OrderFillTrigger:
+      type: string
+      enum: [LIMIT, TAKE_PROFIT, STOP_LOSS, TRAILING_STOP]
+      example: TAKE_PROFIT
+
+    OrderRequest:
+      type: object
+      required: [symbol, type]
+      properties:
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        type:
+          $ref: '#/components/schemas/OrderType'
+        targetPrice:
+          type: number
+          nullable: true
+          description: Limit price for `LIMIT_BUY`/`LIMIT_SELL`, or Take-Profit price for `OCO`.
+          example: 95000
+        stopPrice:
+          type: number
+          nullable: true
+          description: Stop-Loss trigger price for `OCO` (must be strictly lower than `targetPrice`).
+          example: 85000
+        trailPercent:
+          type: number
+          nullable: true
+          description: Callback percentage (0 < trailPercent < 100) for `TRAILING_STOP`.
+          example: 2.5
+        quantity:
+          type: number
+          nullable: true
+          description: Quantity of the currency. Mutually exclusive with `amount`.
+          example: 0.05
+        amount:
+          type: number
+          nullable: true
+          description: Dollars before the fee. Mutually exclusive with `quantity`.
+          example: 500
+
+    Order:
+      type: object
+      required: [id, symbol, type, quantity, reservedCash, reservedQuantity, status, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 12
+        symbol:
+          type: string
+          maxLength: 20
+          example: BTCUSDT
+        type:
+          $ref: '#/components/schemas/OrderType'
+        targetPrice:
+          type: number
+          nullable: true
+          example: 95000
+        stopPrice:
+          type: number
+          nullable: true
+          example: 85000
+        trailPercent:
+          type: number
+          nullable: true
+          example: 2.5
+        peakPrice:
+          type: number
+          nullable: true
+          example: 91200
+        quantity:
+          type: number
+          example: 0.05
+        reservedCash:
+          type: number
+          description: Dollars reserved for this order (non-zero for open `LIMIT_BUY` orders).
+          example: 0
+        reservedQuantity:
+          type: number
+          description: Currency quantity reserved for this order (non-zero for open sell/OCO/trailing stop orders).
+          example: 0.05
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        filledTrigger:
+          $ref: '#/components/schemas/OrderFillTrigger'
+          nullable: true
+        filledPrice:
+          type: number
+          nullable: true
+          example: 95010.25
+        tradeId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 19
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-04T12:00:00Z'
+        filledAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-04T12:15:00Z'
+
+    OrderList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'

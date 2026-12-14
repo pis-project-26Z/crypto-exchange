@@ -107,7 +107,10 @@ val generateApis = specs.map { spec ->
 		// Common schemas point at the classes from generateCommon instead of being generated again.
 		// Streams are returned as Spring's SseEmitter, which Spring MVC sends as Server-Sent Events.
 		schemaMappings = commonSchemas.associateWith { "$generatedModelPackage.$it$generatedModelSuffix" } +
-			mapOf("PriceStream" to "org.springframework.web.servlet.mvc.method.annotation.SseEmitter")
+			mapOf(
+				"PriceStream" to "org.springframework.web.servlet.mvc.method.annotation.SseEmitter",
+				"NotificationStream" to "org.springframework.web.servlet.mvc.method.annotation.SseEmitter",
+			)
 	}
 }
 
