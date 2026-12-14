@@ -15,6 +15,8 @@ import org.springframework.stereotype.Repository;
 import com.pis.cryptoexchange.domain.alert.AlertCondition;
 import com.pis.cryptoexchange.domain.alert.AlertStatus;
 import com.pis.cryptoexchange.domain.alert.PriceAlert;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
+import com.pis.cryptoexchange.infrastructure.persistence.pagination.JdbcKeysetQuery;
 import com.pis.cryptoexchange.interfaces.outgoing.alert.PriceAlertRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -33,11 +35,9 @@ class JdbcPriceAlertRepository implements PriceAlertRepository {
 			RETURNING id
 			""";
 
-	private static final String FIND_BY_USER = "SELECT " + COLUMNS + """
+	private static final String FIND_BY_USER_BASE = "SELECT " + COLUMNS + """
 			FROM price_alerts
 			WHERE user_id = :userId
-			  AND (:symbol::varchar IS NULL OR symbol = :symbol)
-			ORDER BY created_at DESC, id DESC
 			""";
 
 	private static final String FIND_ALL_ACTIVE = "SELECT " + COLUMNS + """
@@ -74,12 +74,10 @@ class JdbcPriceAlertRepository implements PriceAlertRepository {
 	}
 
 	@Override
-	public List<PriceAlert> findByUserId(final long userId, final @Nullable String symbol) {
-		return jdbcClient.sql(FIND_BY_USER)
-				.param("userId", userId)
-				.param("symbol", symbol)
-				.query(JdbcPriceAlertRepository::mapAlert)
-				.list();
+	public List<PriceAlert> findByUserId(final long userId, final @Nullable String symbol,
+			final @Nullable AlertStatus status, final CursorPageRequest page) {
+		return JdbcKeysetQuery.query(jdbcClient, FIND_BY_USER_BASE, "created_at", userId, symbol,
+				"status", status, page, JdbcPriceAlertRepository::mapAlert);
 	}
 
 	@Override

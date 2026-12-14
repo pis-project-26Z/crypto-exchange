@@ -1,4 +1,5 @@
 import { deleteWithCsrf, postWithCsrf } from './http'
+import { buildQuery, fetchJson, type CursorPage } from './pagination'
 import { TradeError } from './portfolio'
 
 export type AlertCondition = 'ABOVE' | 'BELOW'
@@ -21,13 +22,19 @@ export type PriceAlertRequest = {
   targetPrice: number
 }
 
+export type AlertsQuery = {
+  symbol?: string
+  status?: AlertStatus
+  cursor?: string
+  limit?: number
+}
+
+export function fetchAlertsPage(query: AlertsQuery = {}): Promise<CursorPage<PriceAlert>> {
+  return fetchJson(`/api/alerts${buildQuery(query)}`)
+}
+
 export async function fetchAlerts(symbol?: string): Promise<PriceAlert[]> {
-  const url = symbol ? `/api/alerts?symbol=${encodeURIComponent(symbol)}` : '/api/alerts'
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Unexpected response ${response.status} from ${url}`)
-  }
-  const list: { data: PriceAlert[] } = await response.json()
+  const list = await fetchAlertsPage({ symbol })
   return list.data
 }
 

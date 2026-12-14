@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.pis.cryptoexchange.domain.notification.UserNotification;
+import com.pis.cryptoexchange.domain.pagination.Cursor;
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.AmountTooSmallException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientFundsException;
 import com.pis.cryptoexchange.domain.portfolio.InsufficientHoldingsException;
@@ -188,9 +190,11 @@ class OrderService implements OrderUseCase {
 	}
 
 	@Override
-	public List<ConditionalOrder> findOrders(final long userId, final @Nullable String symbol,
-			final @Nullable OrderStatus status) {
-		return orderRepository.findByUserId(userId, symbol, status);
+	public CursorPage<ConditionalOrder> findOrders(final long userId, final @Nullable String symbol,
+			final @Nullable OrderStatus status, final CursorPageRequest page) {
+		final var normalizedSymbol = symbol == null || symbol.isBlank() ? null : symbol;
+		final var fetched = orderRepository.findByUserId(userId, normalizedSymbol, status, page);
+		return CursorPage.fromFetched(fetched, page.limit(), order -> new Cursor(order.createdAt(), order.id()));
 	}
 
 	@EventListener

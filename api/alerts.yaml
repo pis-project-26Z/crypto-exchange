@@ -30,9 +30,18 @@ paths:
             type: string
             maxLength: 20
             example: BTCUSDT
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AlertStatus'
+        - $ref: 'common.yaml#/components/parameters/CursorQueryParam'
+        - $ref: 'common.yaml#/components/parameters/LimitQueryParam'
       responses:
         '200':
           $ref: '#/components/responses/PriceAlertListResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequestError'
         '401':
           $ref: 'common.yaml#/components/responses/UnauthorizedError'
     post:
@@ -166,9 +175,11 @@ components:
 
     PriceAlertList:
       type: object
-      required: [data]
+      required: [data, page]
       properties:
         data:
           type: array
           items:
             $ref: '#/components/schemas/PriceAlert'
+        page:
+          $ref: 'common.yaml#/components/schemas/PageInfo'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TradeError } from './portfolio'
-import { createAlert, deleteAlert, fetchAlerts } from './alerts'
+import { createAlert, deleteAlert, fetchAlerts, fetchAlertsPage } from './alerts'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -12,8 +12,12 @@ describe('alerts api', () => {
     document.cookie = 'XSRF-TOKEN=token-456'
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [], page: { limit: 20, hasMore: false, nextCursor: null } }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [], page: { limit: 10, hasMore: true, nextCursor: 'al-2' } }), { status: 200 }),
+      )
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 5 }), { status: 201 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -21,8 +25,9 @@ describe('alerts api', () => {
     expect(await fetchAlerts('ETHUSDT')).toEqual([])
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/alerts?symbol=ETHUSDT')
 
-    expect(await fetchAlerts()).toEqual([])
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/alerts')
+    const page = await fetchAlertsPage({ symbol: 'ETHUSDT', status: 'ACTIVE', cursor: 'al-1', limit: 10 })
+    expect(page.page).toEqual({ limit: 10, hasMore: true, nextCursor: 'al-2' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/alerts?symbol=ETHUSDT&status=ACTIVE&cursor=al-1&limit=10')
 
     await createAlert({ symbol: 'ETHUSDT', condition: 'ABOVE', targetPrice: 3500 })
     expect(fetchMock.mock.calls[2][0]).toBe('/api/alerts')

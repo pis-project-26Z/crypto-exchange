@@ -41,7 +41,7 @@ val generatedModelSuffix = "Rest"
 val commonSpec = layout.projectDirectory.file("common.yaml")
 
 // Schemas from common.yaml that the other specs use; each is generated once and reused by them
-val commonSchemas = listOf("Error")
+val commonSchemas = listOf("Error", "PageInfo")
 
 val specs = fileTree(layout.projectDirectory) {
 	include("*.yaml")

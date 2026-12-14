@@ -3,7 +3,7 @@ import type { PriceAlert } from './api/alerts'
 import type { ConditionalOrder } from './api/orders'
 import type { Portfolio, Trade } from './api/portfolio'
 import type { HistoryRange } from './api/prices'
-import { OrdersAndAlertsPanel } from './orders/OrdersAndAlertsPanel'
+import { OrdersAndAlertsPanel, type OrdersAndAlertsPaginationProps } from './orders/OrdersAndAlertsPanel'
 import { Change } from './portfolio/Change'
 import { TradeForm } from './portfolio/TradeForm'
 import { valuePortfolio } from './portfolio/valuation'
@@ -15,13 +15,15 @@ import { TickerNumber } from './prices/TickerNumber'
 import { useHistory } from './prices/useHistory'
 import type { PricePoint } from './prices/usePriceStream'
 
-type Props = {
+type Props = OrdersAndAlertsPaginationProps & {
   symbol: string
   livePoints: PricePoint[]
   portfolio: Portfolio | null
   trades?: Trade[]
   orders?: ConditionalOrder[]
+  openOrders?: ConditionalOrder[]
   alerts?: PriceAlert[]
+  activeAlerts?: PriceAlert[]
   browserNotifications?: boolean
   onToggleBrowserNotifications?: () => void
   onTraded: () => void
@@ -69,7 +71,19 @@ export function MarketView({
   portfolio,
   trades = [],
   orders = [],
+  openOrders,
   alerts = [],
+  activeAlerts,
+  orderStatusFilter,
+  onOrderStatusFilterChange,
+  alertStatusFilter,
+  onAlertStatusFilterChange,
+  hasMoreOrders,
+  loadingMoreOrders,
+  onLoadMoreOrders,
+  hasMoreAlerts,
+  loadingMoreAlerts,
+  onLoadMoreAlerts,
   browserNotifications = false,
   onToggleBrowserNotifications = () => undefined,
   onTraded,
@@ -96,13 +110,12 @@ export function MarketView({
   const averageBuyPrice = position?.holding.averagePrice
   const formatX = range === 'HOUR' ? formatTime : formatShortDateTime
 
+  const overlayOrders = openOrders ?? orders.filter((order) => order.status === 'OPEN')
+  const overlayAlerts = activeAlerts ?? alerts.filter((alert) => alert.status === 'ACTIVE')
+
   const priceLevels: PriceLevel[] = [
-    ...orders
-      .filter((order) => order.status === 'OPEN')
-      .flatMap((order) => orderPriceLevels(order, latest)),
-    ...alerts
-      .filter((alert) => alert.status === 'ACTIVE')
-      .map((alert): PriceLevel => ({
+    ...overlayOrders.flatMap((order) => orderPriceLevels(order, latest)),
+    ...overlayAlerts.map((alert): PriceLevel => ({
         id: `alert-${alert.id}`,
         label: `Alert ${alert.condition === 'ABOVE' ? '≥' : '≤'} ${formatPrice(alert.targetPrice)}`,
         price: alert.targetPrice,
@@ -197,6 +210,18 @@ export function MarketView({
           symbol={symbol}
           orders={orders}
           alerts={alerts}
+          openOrderCount={overlayOrders.length}
+          activeAlertCount={overlayAlerts.length}
+          orderStatusFilter={orderStatusFilter}
+          onOrderStatusFilterChange={onOrderStatusFilterChange}
+          alertStatusFilter={alertStatusFilter}
+          onAlertStatusFilterChange={onAlertStatusFilterChange}
+          hasMoreOrders={hasMoreOrders}
+          loadingMoreOrders={loadingMoreOrders}
+          onLoadMoreOrders={onLoadMoreOrders}
+          hasMoreAlerts={hasMoreAlerts}
+          loadingMoreAlerts={loadingMoreAlerts}
+          onLoadMoreAlerts={onLoadMoreAlerts}
           browserNotifications={browserNotifications}
           onToggleBrowserNotifications={onToggleBrowserNotifications}
           onChanged={onTraded}

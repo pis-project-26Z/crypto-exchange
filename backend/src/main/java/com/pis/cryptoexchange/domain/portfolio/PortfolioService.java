@@ -3,12 +3,14 @@ package com.pis.cryptoexchange.domain.portfolio;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.pis.cryptoexchange.domain.pagination.Cursor;
+import com.pis.cryptoexchange.domain.pagination.CursorPage;
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.interfaces.ingoing.portfolio.PortfolioUseCase;
 import com.pis.cryptoexchange.interfaces.ingoing.price.PriceUseCase;
 import com.pis.cryptoexchange.interfaces.outgoing.portfolio.PortfolioRepository;
@@ -68,8 +70,11 @@ class PortfolioService implements PortfolioUseCase {
 	}
 
 	@Override
-	public List<Trade> findTrades(final long userId) {
-		return portfolioRepository.findTrades(userId);
+	public CursorPage<Trade> findTrades(final long userId, final @Nullable String symbol,
+			final @Nullable TradeSide side, final CursorPageRequest page) {
+		final var normalizedSymbol = symbol == null || symbol.isBlank() ? null : symbol;
+		final var fetched = portfolioRepository.findTrades(userId, normalizedSymbol, side, page);
+		return CursorPage.fromFetched(fetched, page.limit(), trade -> new Cursor(trade.executedAt(), trade.id()));
 	}
 
 	private Trade buy(final long userId, final String symbol, final BigDecimal quantity, final BigDecimal price,

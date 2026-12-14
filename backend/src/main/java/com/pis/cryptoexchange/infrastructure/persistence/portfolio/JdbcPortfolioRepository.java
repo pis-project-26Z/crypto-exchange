@@ -8,13 +8,16 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import com.pis.cryptoexchange.domain.pagination.CursorPageRequest;
 import com.pis.cryptoexchange.domain.portfolio.Holding;
 import com.pis.cryptoexchange.domain.portfolio.Portfolio;
 import com.pis.cryptoexchange.domain.portfolio.Trade;
 import com.pis.cryptoexchange.domain.portfolio.TradeSide;
+import com.pis.cryptoexchange.infrastructure.persistence.pagination.JdbcKeysetQuery;
 import com.pis.cryptoexchange.interfaces.outgoing.portfolio.PortfolioRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -85,11 +88,10 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 			RETURNING id
 			""";
 
-	private static final String FIND_TRADES = """
+	private static final String FIND_TRADES_BASE = """
 			SELECT id, symbol, side, quantity, price, value, fee, realized_profit, executed_at
 			FROM trades
 			WHERE user_id = :userId
-			ORDER BY executed_at DESC, id DESC
 			""";
 
 	private final JdbcClient jdbcClient;
@@ -179,11 +181,10 @@ class JdbcPortfolioRepository implements PortfolioRepository {
 	}
 
 	@Override
-	public List<Trade> findTrades(final long userId) {
-		return jdbcClient.sql(FIND_TRADES)
-				.param("userId", userId)
-				.query(JdbcPortfolioRepository::mapTrade)
-				.list();
+	public List<Trade> findTrades(final long userId, final @Nullable String symbol,
+			final @Nullable TradeSide side, final CursorPageRequest page) {
+		return JdbcKeysetQuery.query(jdbcClient, FIND_TRADES_BASE, "executed_at", userId, symbol,
+				"side", side, page, JdbcPortfolioRepository::mapTrade);
 	}
 
 	private List<Holding> findHoldings(final long userId) {

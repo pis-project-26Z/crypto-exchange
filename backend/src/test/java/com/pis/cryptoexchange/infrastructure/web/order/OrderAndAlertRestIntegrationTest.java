@@ -222,6 +222,67 @@ class OrderAndAlertRestIntegrationTest {
 	}
 
 	@Test
+	void testOrdersAndAlertsPaginationAndFilters_shouldTraverseCursorsAndFilterByStatus(final SoftAssertions softly) {
+		priceUseCase.update(new Price("BTCUSDT", new BigDecimal("60000"), Instant.now()));
+		priceUseCase.update(new Price("ETHUSDT", new BigDecimal("3000"), Instant.now()));
+		final var session = TestSession.loggedIn(mvc);
+
+		// Create 3 orders and cancel the first one
+		final var o1 = body(post(session, "/api/orders", """
+				{"symbol": "BTCUSDT", "type": "LIMIT_BUY", "targetPrice": 50000, "quantity": 0.01}
+				"""), OrderRest.class);
+		final var o2 = body(post(session, "/api/orders", """
+				{"symbol": "ETHUSDT", "type": "LIMIT_BUY", "targetPrice": 2500, "quantity": 0.1}
+				"""), OrderRest.class);
+		final var o3 = body(post(session, "/api/orders", """
+				{"symbol": "BTCUSDT", "type": "LIMIT_BUY", "targetPrice": 49000, "quantity": 0.01}
+				"""), OrderRest.class);
+		softly.assertThat(status(delete(session, "/api/orders/" + o1.getId()))).isEqualTo(HttpStatus.NO_CONTENT);
+
+		// Paginate orders (limit=2 -> [o3, o2], then [o1])
+		final var orderPage1 = body(get(session, "/api/orders?limit=2"), OrderListRest.class);
+		softly.assertThat(orderPage1.getData()).extracting(OrderRest::getId).containsExactly(o3.getId(), o2.getId());
+		softly.assertThat(orderPage1.getPage().getHasMore()).isTrue();
+		final var orderPage2 = body(get(session, "/api/orders?limit=2&cursor=" + orderPage1.getPage().getNextCursor()),
+				OrderListRest.class);
+		softly.assertThat(orderPage2.getData()).extracting(OrderRest::getId).containsExactly(o1.getId());
+		softly.assertThat(orderPage2.getPage().getHasMore()).isFalse();
+
+		// Create 3 alerts (2 ACTIVE, 1 TRIGGERED)
+		final var a1 = body(post(session, "/api/alerts", """
+				{"symbol": "BTCUSDT", "condition": "ABOVE", "targetPrice": 61000}
+				"""), PriceAlertRest.class);
+		final var a2 = body(post(session, "/api/alerts", """
+				{"symbol": "ETHUSDT", "condition": "BELOW", "targetPrice": 2500}
+				"""), PriceAlertRest.class);
+		final var a3 = body(post(session, "/api/alerts", """
+				{"symbol": "BTCUSDT", "condition": "BELOW", "targetPrice": 50000}
+				"""), PriceAlertRest.class);
+		priceUseCase.update(new Price("BTCUSDT", new BigDecimal("62000"), Instant.now())); // triggers a1
+
+		// Paginate all alerts
+		final var alertPage1 = body(get(session, "/api/alerts?limit=2"), PriceAlertListRest.class);
+		softly.assertThat(alertPage1.getData()).extracting(PriceAlertRest::getId).containsExactly(a3.getId(), a2.getId());
+		softly.assertThat(alertPage1.getPage().getHasMore()).isTrue();
+		final var alertPage2 = body(get(session, "/api/alerts?limit=2&cursor=" + alertPage1.getPage().getNextCursor()),
+				PriceAlertListRest.class);
+		softly.assertThat(alertPage2.getData()).extracting(PriceAlertRest::getId).containsExactly(a1.getId());
+		softly.assertThat(alertPage2.getPage().getHasMore()).isFalse();
+
+		// Filter alerts by symbol + status
+		final var activeBtcAlerts = body(get(session, "/api/alerts?symbol=BTCUSDT&status=ACTIVE"), PriceAlertListRest.class);
+		softly.assertThat(activeBtcAlerts.getData()).extracting(PriceAlertRest::getId).containsExactly(a3.getId());
+		final var triggeredBtcAlerts = body(get(session, "/api/alerts?symbol=BTCUSDT&status=TRIGGERED"), PriceAlertListRest.class);
+		softly.assertThat(triggeredBtcAlerts.getData()).extracting(PriceAlertRest::getId).containsExactly(a1.getId());
+
+		// Validation errors on invalid status / cursor / limit
+		softly.assertThat(status(get(session, "/api/orders?status=WRONG"))).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(status(get(session, "/api/alerts?status=WRONG"))).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(status(get(session, "/api/orders?limit=0"))).isEqualTo(HttpStatus.BAD_REQUEST);
+		softly.assertThat(status(get(session, "/api/alerts?cursor=bad"))).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
 	void testNotificationStream_shouldRequireAuthenticationAndOpenSseStream(final SoftAssertions softly) {
 		softly.assertThat(status(mvc.get().uri("/api/notifications/stream").accept(MediaType.TEXT_EVENT_STREAM).exchange()))
 				.isEqualTo(HttpStatus.UNAUTHORIZED);
