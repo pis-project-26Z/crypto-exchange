@@ -1,4 +1,5 @@
 import { postWithCsrf } from './http'
+import { buildQuery, type CursorPage } from './pagination'
 
 export type TradeSide = 'BUY' | 'SELL'
 
@@ -51,12 +52,23 @@ async function getJson<T>(url: string): Promise<T> {
   return response.json()
 }
 
+export type TradesQuery = {
+  symbol?: string
+  side?: TradeSide
+  cursor?: string
+  limit?: number
+}
+
 export function fetchPortfolio(): Promise<Portfolio> {
   return getJson('/api/portfolio')
 }
 
-export async function fetchTrades(): Promise<Trade[]> {
-  const list = await getJson<{ data: Trade[] }>('/api/trades')
+export function fetchTradesPage(query: TradesQuery = {}): Promise<CursorPage<Trade>> {
+  return getJson(`/api/trades${buildQuery(query)}`)
+}
+
+export async function fetchTrades(query: TradesQuery = {}): Promise<Trade[]> {
+  const list = await fetchTradesPage(query)
   return list.data
 }
 

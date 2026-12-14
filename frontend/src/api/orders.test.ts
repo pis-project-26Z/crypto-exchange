@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TradeError } from './portfolio'
-import { cancelOrder, createOrder, fetchOrders } from './orders'
+import { cancelOrder, createOrder, fetchOrders, fetchOrdersPage } from './orders'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -12,8 +12,12 @@ describe('orders api', () => {
     document.cookie = 'XSRF-TOKEN=token-123'
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [], page: { limit: 20, hasMore: false, nextCursor: null } }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ data: [], page: { limit: 5, hasMore: true, nextCursor: 'ord-2' } }), { status: 200 }),
+      )
       .mockResolvedValueOnce(new Response(JSON.stringify({ id: 1 }), { status: 201 }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -21,8 +25,9 @@ describe('orders api', () => {
     expect(await fetchOrders('BTCUSDT')).toEqual([])
     expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/orders?symbol=BTCUSDT')
 
-    expect(await fetchOrders()).toEqual([])
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/orders')
+    const page = await fetchOrdersPage({ symbol: 'BTCUSDT', status: 'OPEN', cursor: 'ord-1', limit: 5 })
+    expect(page.page).toEqual({ limit: 5, hasMore: true, nextCursor: 'ord-2' })
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/orders?symbol=BTCUSDT&status=OPEN&cursor=ord-1&limit=5')
 
     await createOrder({ symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, quantity: 0.1 })
     expect(fetchMock.mock.calls[2][0]).toBe('/api/orders')

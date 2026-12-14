@@ -829,6 +829,19 @@ button:disabled {
   align-self: center;
 }
 
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.section-head .section-title {
+  margin-bottom: 0;
+}
+
 .section-title {
   font-size: 15px;
   font-weight: 700;
@@ -1074,6 +1087,19 @@ button.link {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.panel-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
 }
 
 .panel-empty,

@@ -1,23 +1,31 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchAlertsPage } from './api/alerts'
 import { fetchCurrentUser, logout } from './api/auth'
+import { fetchOrdersPage } from './api/orders'
+import { fetchTradesPage } from './api/portfolio'
 import App from './App'
 import { FakeEventSource } from './test/FakeEventSource'
+
+const emptyPage = { data: [], page: { limit: 20, hasMore: false, nextCursor: null } }
 
 vi.mock('./api/auth', () => ({ fetchCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), register: vi.fn() }))
 vi.mock('./api/prices', () => ({ fetchHistory: vi.fn().mockResolvedValue([]) }))
 vi.mock('./api/orders', () => ({
+  fetchOrdersPage: vi.fn().mockResolvedValue({ data: [], page: { limit: 20, hasMore: false, nextCursor: null } }),
   fetchOrders: vi.fn().mockResolvedValue([]),
   createOrder: vi.fn(),
   cancelOrder: vi.fn(),
 }))
 vi.mock('./api/alerts', () => ({
+  fetchAlertsPage: vi.fn().mockResolvedValue({ data: [], page: { limit: 20, hasMore: false, nextCursor: null } }),
   fetchAlerts: vi.fn().mockResolvedValue([]),
   createAlert: vi.fn(),
   deleteAlert: vi.fn(),
 }))
 vi.mock('./api/portfolio', () => ({
   fetchPortfolio: vi.fn().mockResolvedValue({ cash: 90000, reservedCash: 0, holdings: [{ symbol: 'BTCUSDT', quantity: 0.1, reservedQuantity: 0, averagePrice: 60000 }] }),
+  fetchTradesPage: vi.fn().mockResolvedValue({ data: [], page: { limit: 20, hasMore: false, nextCursor: null } }),
   fetchTrades: vi.fn().mockResolvedValue([]),
   createTrade: vi.fn(),
   TradeError: class extends Error {},
@@ -46,6 +54,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.mocked(fetchCurrentUser).mockReset()
+  vi.mocked(fetchTradesPage).mockReset().mockResolvedValue(emptyPage)
+  vi.mocked(fetchOrdersPage).mockReset().mockResolvedValue(emptyPage)
+  vi.mocked(fetchAlertsPage).mockReset().mockResolvedValue(emptyPage)
 })
 
 describe('App', () => {
@@ -163,5 +174,98 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Browser alerts: On' }))
     expect(screen.getByRole('button', { name: 'Enable browser alerts' })).toBeTruthy()
+  })
+
+  it('paginates trades, orders and alerts via cursor Load more buttons', async () => {
+    vi.mocked(fetchCurrentUser).mockResolvedValue({ id: 1, email: 'dev@example.com' })
+    vi.mocked(fetchOrdersPage).mockImplementation(async (query) => {
+      if (query?.status === 'OPEN') {
+        return emptyPage
+      }
+      if (query?.cursor === 'ord-cur-1') {
+        return {
+          data: [
+            {
+              id: 2, symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 57000, stopPrice: null, trailPercent: null,
+              peakPrice: null, quantity: 0.1, reservedCash: 0, reservedQuantity: 0, status: 'CANCELLED',
+              filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T11:00:00Z', filledAt: null,
+            },
+          ],
+          page: { limit: 20, hasMore: false, nextCursor: null },
+        }
+      }
+      return {
+        data: [
+          {
+            id: 1, symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, stopPrice: null, trailPercent: null,
+            peakPrice: null, quantity: 0.1, reservedCash: 0, reservedQuantity: 0, status: 'CANCELLED',
+            filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T12:00:00Z', filledAt: null,
+          },
+        ],
+        page: { limit: 20, hasMore: true, nextCursor: 'ord-cur-1' },
+      }
+    })
+    vi.mocked(fetchAlertsPage).mockImplementation(async (query) => {
+      if (query?.status === 'ACTIVE') {
+        return emptyPage
+      }
+      if (query?.cursor === 'al-cur-1') {
+        return {
+          data: [
+            {
+              id: 20, symbol: 'BTCUSDT', condition: 'BELOW', targetPrice: 54000, status: 'TRIGGERED',
+              triggeredPrice: 53900, createdAt: '2026-12-04T11:00:00Z', triggeredAt: '2026-12-04T11:05:00Z',
+            },
+          ],
+          page: { limit: 20, hasMore: false, nextCursor: null },
+        }
+      }
+      return {
+        data: [
+          {
+            id: 10, symbol: 'BTCUSDT', condition: 'ABOVE', targetPrice: 65000, status: 'TRIGGERED',
+            triggeredPrice: 65100, createdAt: '2026-12-04T12:00:00Z', triggeredAt: '2026-12-04T12:05:00Z',
+          },
+        ],
+        page: { limit: 20, hasMore: true, nextCursor: 'al-cur-1' },
+      }
+    })
+    vi.mocked(fetchTradesPage).mockImplementation(async (query) => {
+      if (query?.cursor === 'tr-cur-1') {
+        return {
+          data: [
+            {
+              id: 2, symbol: 'ETHUSDT', side: 'BUY', quantity: 1, price: 3000, value: 3000, fee: 3,
+              realizedProfit: null, executedAt: '2026-12-04T11:00:00Z',
+            },
+          ],
+          page: { limit: 20, hasMore: false, nextCursor: null },
+        }
+      }
+      return {
+        data: [
+          {
+            id: 1, symbol: 'BTCUSDT', side: 'BUY', quantity: 0.1, price: 60000, value: 6000, fee: 6,
+            realizedProfit: null, executedAt: '2026-12-04T12:00:00Z',
+          },
+        ],
+        page: { limit: 20, hasMore: true, nextCursor: 'tr-cur-1' },
+      }
+    })
+
+    render(<App />)
+    await screen.findByText('dev@example.com')
+    await emitPrices()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more orders' }))
+    expect(await screen.findByText('≤ $57,000.00')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Price alerts (0)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more alerts' }))
+    expect(await screen.findByText('Triggered @ $53,900.00')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /dev@example.com/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more trades' }))
+    expect(await screen.findByText('Ethereum (ETH)')).toBeTruthy()
   })
 })

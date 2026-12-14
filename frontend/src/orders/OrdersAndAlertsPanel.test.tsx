@@ -177,4 +177,54 @@ describe('OrdersAndAlertsPanel', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('The request could not be completed.')
     vi.unstubAllGlobals()
   })
+
+  it('supports status filters and load more buttons for orders and alerts', () => {
+    const onOrderFilter = vi.fn()
+    const onAlertFilter = vi.fn()
+    const onLoadMoreOrders = vi.fn()
+    const onLoadMoreAlerts = vi.fn()
+
+    render(
+      <OrdersAndAlertsPanel
+        symbol="BTCUSDT"
+        orders={[
+          {
+            id: 1, symbol: 'BTCUSDT', type: 'LIMIT_BUY', targetPrice: 58000, stopPrice: null, trailPercent: null,
+            peakPrice: null, quantity: 0.1, reservedCash: 5805.8, reservedQuantity: 0, status: 'OPEN',
+            filledTrigger: null, filledPrice: null, tradeId: null, createdAt: '2026-12-04T12:00:00Z', filledAt: null,
+          },
+        ]}
+        alerts={[
+          {
+            id: 2, symbol: 'BTCUSDT', condition: 'ABOVE', targetPrice: 65000, status: 'ACTIVE',
+            triggeredPrice: null, createdAt: '2026-12-04T12:00:00Z', triggeredAt: null,
+          },
+        ]}
+        openOrderCount={1}
+        activeAlertCount={1}
+        onOrderStatusFilterChange={onOrderFilter}
+        onAlertStatusFilterChange={onAlertFilter}
+        hasMoreOrders
+        onLoadMoreOrders={onLoadMoreOrders}
+        hasMoreAlerts
+        onLoadMoreAlerts={onLoadMoreAlerts}
+        browserNotifications={false}
+        onToggleBrowserNotifications={vi.fn()}
+        onChanged={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filled' }))
+    expect(onOrderFilter).toHaveBeenCalledWith('FILLED')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more orders' }))
+    expect(onLoadMoreOrders).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Price alerts (1)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Triggered' }))
+    expect(onAlertFilter).toHaveBeenCalledWith('TRIGGERED')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more alerts' }))
+    expect(onLoadMoreAlerts).toHaveBeenCalled()
+  })
 })

@@ -1,4 +1,5 @@
 import { deleteWithCsrf, postWithCsrf } from './http'
+import { buildQuery, type CursorPage } from './pagination'
 import { TradeError } from './portfolio'
 
 export type OrderType = 'LIMIT_BUY' | 'LIMIT_SELL' | 'OCO' | 'TRAILING_STOP'
@@ -34,13 +35,24 @@ export type OrderRequest = {
   amount?: number
 }
 
-export async function fetchOrders(symbol?: string): Promise<ConditionalOrder[]> {
-  const url = symbol ? `/api/orders?symbol=${encodeURIComponent(symbol)}` : '/api/orders'
+export type OrdersQuery = {
+  symbol?: string
+  status?: OrderStatus
+  cursor?: string
+  limit?: number
+}
+
+export async function fetchOrdersPage(query: OrdersQuery = {}): Promise<CursorPage<ConditionalOrder>> {
+  const url = `/api/orders${buildQuery(query)}`
   const response = await fetch(url)
   if (!response.ok) {
     throw new Error(`Unexpected response ${response.status} from ${url}`)
   }
-  const list: { data: ConditionalOrder[] } = await response.json()
+  return response.json()
+}
+
+export async function fetchOrders(symbol?: string): Promise<ConditionalOrder[]> {
+  const list = await fetchOrdersPage({ symbol })
   return list.data
 }
 

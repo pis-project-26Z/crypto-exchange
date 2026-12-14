@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { createAlert, deleteAlert, type AlertCondition, type PriceAlert } from '../api/alerts'
-import { cancelOrder, type ConditionalOrder, type OrderFillTrigger, type OrderType } from '../api/orders'
+import { createAlert, deleteAlert, type AlertCondition, type AlertStatus, type PriceAlert } from '../api/alerts'
+import {
+  cancelOrder,
+  type ConditionalOrder,
+  type OrderFillTrigger,
+  type OrderStatus,
+  type OrderType,
+} from '../api/orders'
 import { TradeError } from '../api/portfolio'
 import { tradeErrorMessage } from '../portfolio/messages'
 import { baseAsset, formatDateTime, formatPrice } from '../prices/format'
@@ -9,10 +15,35 @@ type Props = {
   symbol: string
   orders: ConditionalOrder[]
   alerts: PriceAlert[]
+  openOrderCount?: number
+  activeAlertCount?: number
+  orderStatusFilter?: OrderStatus
+  onOrderStatusFilterChange?: (status: OrderStatus | undefined) => void
+  alertStatusFilter?: AlertStatus
+  onAlertStatusFilterChange?: (status: AlertStatus | undefined) => void
+  hasMoreOrders?: boolean
+  loadingMoreOrders?: boolean
+  onLoadMoreOrders?: () => void
+  hasMoreAlerts?: boolean
+  loadingMoreAlerts?: boolean
+  onLoadMoreAlerts?: () => void
   browserNotifications: boolean
   onToggleBrowserNotifications: () => void
   onChanged: () => void
 }
+
+const ORDER_STATUS_FILTERS: { label: string; value: OrderStatus | undefined }[] = [
+  { label: 'All', value: undefined },
+  { label: 'Open', value: 'OPEN' },
+  { label: 'Filled', value: 'FILLED' },
+  { label: 'Cancelled', value: 'CANCELLED' },
+]
+
+const ALERT_STATUS_FILTERS: { label: string; value: AlertStatus | undefined }[] = [
+  { label: 'All', value: undefined },
+  { label: 'Active', value: 'ACTIVE' },
+  { label: 'Triggered', value: 'TRIGGERED' },
+]
 
 type Tab = 'orders' | 'alerts'
 
@@ -54,6 +85,18 @@ export function OrdersAndAlertsPanel({
   symbol,
   orders,
   alerts,
+  openOrderCount,
+  activeAlertCount,
+  orderStatusFilter,
+  onOrderStatusFilterChange,
+  alertStatusFilter,
+  onAlertStatusFilterChange,
+  hasMoreOrders = false,
+  loadingMoreOrders = false,
+  onLoadMoreOrders,
+  hasMoreAlerts = false,
+  loadingMoreAlerts = false,
+  onLoadMoreAlerts,
   browserNotifications,
   onToggleBrowserNotifications,
   onChanged,
@@ -66,8 +109,8 @@ export function OrdersAndAlertsPanel({
   const [submittingAlert, setSubmittingAlert] = useState(false)
   const [feedback, setFeedback] = useState<{ text: string; error: boolean } | null>(null)
 
-  const openOrderCount = orders.filter((order) => order.status === 'OPEN').length
-  const activeAlertCount = alerts.filter((alert) => alert.status === 'ACTIVE').length
+  const resolvedOpenOrderCount = openOrderCount ?? orders.filter((order) => order.status === 'OPEN').length
+  const resolvedActiveAlertCount = activeAlertCount ?? alerts.filter((alert) => alert.status === 'ACTIVE').length
 
   const onCancelOrder = async (orderId: number) => {
     setBusyId(`order-${orderId}`)
@@ -123,22 +166,52 @@ export function OrdersAndAlertsPanel({
       <div className="orders-panel-head">
         <div className="segmented" role="group" aria-label="Panel section">
           <button type="button" aria-pressed={tab === 'orders'} onClick={() => setTab('orders')}>
-            Orders ({openOrderCount})
+            Orders ({resolvedOpenOrderCount})
           </button>
           <button type="button" aria-pressed={tab === 'alerts'} onClick={() => setTab('alerts')}>
-            Price alerts ({activeAlertCount})
+            Price alerts ({resolvedActiveAlertCount})
           </button>
         </div>
-        {tab === 'alerts' && typeof Notification !== 'undefined' && (
-          <button
-            type="button"
-            className="quiet browser-notif-toggle"
-            aria-pressed={browserNotifications}
-            onClick={onToggleBrowserNotifications}
-          >
-            {browserNotifications ? 'Browser alerts: On' : 'Enable browser alerts'}
-          </button>
-        )}
+        <div className="panel-head-controls">
+          {tab === 'orders' && onOrderStatusFilterChange && (
+            <div className="segmented" role="group" aria-label="Filter orders by status">
+              {ORDER_STATUS_FILTERS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={orderStatusFilter === option.value}
+                  onClick={() => onOrderStatusFilterChange(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'alerts' && onAlertStatusFilterChange && (
+            <div className="segmented" role="group" aria-label="Filter alerts by status">
+              {ALERT_STATUS_FILTERS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={alertStatusFilter === option.value}
+                  onClick={() => onAlertStatusFilterChange(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'alerts' && typeof Notification !== 'undefined' && (
+            <button
+              type="button"
+              className="quiet browser-notif-toggle"
+              aria-pressed={browserNotifications}
+              onClick={onToggleBrowserNotifications}
+            >
+              {browserNotifications ? 'Browser alerts: On' : 'Enable browser alerts'}
+            </button>
+          )}
+        </div>
       </div>
 
       {feedback && (
@@ -153,6 +226,7 @@ export function OrdersAndAlertsPanel({
             No {base} orders yet. Switch the order ticket to Limit, OCO or Trailing to place one.
           </p>
         ) : (
+          <>
           <table>
             <thead>
               <tr>
@@ -208,6 +282,14 @@ export function OrdersAndAlertsPanel({
               ))}
             </tbody>
           </table>
+          {hasMoreOrders && onLoadMoreOrders && (
+            <div className="load-more-row">
+              <button type="button" className="quiet" disabled={loadingMoreOrders} onClick={onLoadMoreOrders}>
+                {loadingMoreOrders ? 'Loading…' : 'Load more orders'}
+              </button>
+            </div>
+          )}
+          </>
         )
       ) : (
         <div className="alerts-tab">
@@ -236,39 +318,48 @@ export function OrdersAndAlertsPanel({
           {alerts.length === 0 ? (
             <p className="muted panel-empty">No {base} price alerts yet.</p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Condition</th>
-                  <th className="number">Target price</th>
-                  <th>Status</th>
-                  <th className="number">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {alerts.map((alert) => (
-                  <tr key={alert.id}>
-                    <td>{alert.condition === 'ABOVE' ? 'Rises to ≥' : 'Drops to ≤'}</td>
-                    <td className="number">{formatPrice(alert.targetPrice)}</td>
-                    <td>
-                      {alert.status === 'TRIGGERED' && alert.triggeredPrice !== null
-                        ? `Triggered @ ${formatPrice(alert.triggeredPrice)}`
-                        : 'Active'}
-                    </td>
-                    <td className="number">
-                      <button
-                        type="button"
-                        className="danger small-action"
-                        disabled={busyId === `alert-${alert.id}`}
-                        onClick={() => void onDeleteAlert(alert.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Condition</th>
+                    <th className="number">Target price</th>
+                    <th>Status</th>
+                    <th className="number">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {alerts.map((alert) => (
+                    <tr key={alert.id}>
+                      <td>{alert.condition === 'ABOVE' ? 'Rises to ≥' : 'Drops to ≤'}</td>
+                      <td className="number">{formatPrice(alert.targetPrice)}</td>
+                      <td>
+                        {alert.status === 'TRIGGERED' && alert.triggeredPrice !== null
+                          ? `Triggered @ ${formatPrice(alert.triggeredPrice)}`
+                          : 'Active'}
+                      </td>
+                      <td className="number">
+                        <button
+                          type="button"
+                          className="danger small-action"
+                          disabled={busyId === `alert-${alert.id}`}
+                          onClick={() => void onDeleteAlert(alert.id)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {hasMoreAlerts && onLoadMoreAlerts && (
+                <div className="load-more-row">
+                  <button type="button" className="quiet" disabled={loadingMoreAlerts} onClick={onLoadMoreAlerts}>
+                    {loadingMoreAlerts ? 'Loading…' : 'Load more alerts'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

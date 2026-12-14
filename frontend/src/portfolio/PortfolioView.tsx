@@ -1,4 +1,4 @@
-import type { Portfolio, Trade } from '../api/portfolio'
+import type { Portfolio, Trade, TradeSide } from '../api/portfolio'
 import { baseAsset, formatPercent, formatPrice } from '../prices/format'
 import { TickerNumber } from '../prices/TickerNumber'
 import { Change } from './Change'
@@ -9,6 +9,11 @@ import { valuePortfolio } from './valuation'
 type Props = {
   portfolio: Portfolio | null
   trades: Trade[]
+  tradeSideFilter?: TradeSide
+  onTradeSideFilterChange?: (side: TradeSide | undefined) => void
+  hasMoreTrades?: boolean
+  loadingMoreTrades?: boolean
+  onLoadMoreTrades?: () => void
   prices: Record<string, number>
   onLogout: () => void
 }
@@ -20,7 +25,17 @@ const SERIES_COLORS: Record<string, string> = {
   SOLUSDT: 'var(--series-3)',
 }
 
-export function PortfolioView({ portfolio, trades, prices, onLogout }: Props) {
+export function PortfolioView({
+  portfolio,
+  trades,
+  tradeSideFilter,
+  onTradeSideFilterChange,
+  hasMoreTrades,
+  loadingMoreTrades,
+  onLoadMoreTrades,
+  prices,
+  onLogout,
+}: Props) {
   if (!portfolio) {
     return <p className="empty">Loading your portfolio…</p>
   }
@@ -65,7 +80,14 @@ export function PortfolioView({ portfolio, trades, prices, onLogout }: Props) {
         </ul>
       </section>
       <PortfolioSummary portfolio={portfolio} prices={prices} />
-      <TradeHistory trades={trades} />
+      <TradeHistory
+        trades={trades}
+        sideFilter={tradeSideFilter}
+        onSideFilterChange={onTradeSideFilterChange}
+        hasMore={hasMoreTrades}
+        loadingMore={loadingMoreTrades}
+        onLoadMore={onLoadMoreTrades}
+      />
       <button type="button" className="quiet portfolio-logout" onClick={onLogout}>
         Log out
       </button>

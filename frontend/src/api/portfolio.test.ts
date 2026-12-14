@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTrade, fetchPortfolio, fetchTrades, TradeError } from './portfolio'
+import { createTrade, fetchPortfolio, fetchTrades, fetchTradesPage, TradeError } from './portfolio'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -21,10 +21,17 @@ describe('portfolio api', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/portfolio')
   })
 
-  it('unwraps the trade list', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: [{ id: 1 }] }))
+  it('unwraps the trade list and supports cursor/filter query params', async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 1 }], page: { limit: 20, hasMore: false, nextCursor: null } }))
+      .mockResolvedValueOnce(Response.json({ data: [{ id: 2 }], page: { limit: 10, hasMore: true, nextCursor: 'abc' } }))
 
     expect(await fetchTrades()).toEqual([{ id: 1 }])
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/trades')
+
+    const page = await fetchTradesPage({ symbol: 'BTCUSDT', side: 'BUY', cursor: 'cur-1', limit: 10 })
+    expect(page.page).toEqual({ limit: 10, hasMore: true, nextCursor: 'abc' })
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/trades?symbol=BTCUSDT&side=BUY&cursor=cur-1&limit=10')
   })
 
   it('throws when loading fails', async () => {

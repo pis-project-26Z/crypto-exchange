@@ -19,12 +19,48 @@ type Props = {
 
 export function Dashboard({ user, onLogout }: Props) {
   const { series, connected } = usePriceStream()
-  const { portfolio, trades, reload: reloadPortfolio } = usePortfolio()
-  const { orders, alerts, reload: reloadOrdersAndAlerts } = useOrdersAndAlerts()
+  const [route, navigate] = useHashRoute()
+  const symbols = Object.keys(series).sort((a, b) => a.localeCompare(b))
+  const latestPrices = Object.fromEntries(
+    symbols.flatMap((symbol) => {
+      const latest = series[symbol].at(-1)
+      return latest ? [[symbol, latest.price]] : []
+    }),
+  )
+  // Only symbols the backend streams can be selected, whatever the address says
+  const selectedSymbol = route.page === 'market' ? (symbols.find((symbol) => symbol === route.symbol) ?? symbols[0] ?? null) : null
+
+  const {
+    portfolio,
+    trades,
+    tradeSideFilter,
+    setTradeSideFilter,
+    hasMoreTrades,
+    loadingMoreTrades,
+    loadMoreTrades,
+    reload: reloadPortfolio,
+  } = usePortfolio()
+  const {
+    orders,
+    openOrders,
+    orderStatusFilter,
+    setOrderStatusFilter,
+    hasMoreOrders,
+    loadingMoreOrders,
+    loadMoreOrders,
+    alerts,
+    activeAlerts,
+    alertStatusFilter,
+    setAlertStatusFilter,
+    hasMoreAlerts,
+    loadingMoreAlerts,
+    loadMoreAlerts,
+    marketTrades,
+    reload: reloadOrdersAndAlerts,
+  } = useOrdersAndAlerts(selectedSymbol)
   const [browserNotifications, setBrowserNotifications] = useState(
     () => typeof Notification !== 'undefined' && Notification.permission === 'granted',
   )
-  const [route, navigate] = useHashRoute()
 
   const reloadAll = useCallback(() => {
     reloadPortfolio()
@@ -55,16 +91,6 @@ export function Dashboard({ user, onLogout }: Props) {
       })
     }
   }, [browserNotifications])
-
-  const symbols = Object.keys(series).sort((a, b) => a.localeCompare(b))
-  const latestPrices = Object.fromEntries(
-    symbols.flatMap((symbol) => {
-      const latest = series[symbol].at(-1)
-      return latest ? [[symbol, latest.price]] : []
-    }),
-  )
-  // Only symbols the backend streams can be selected, whatever the address says
-  const selectedSymbol = route.page === 'market' ? (symbols.find((symbol) => symbol === route.symbol) ?? symbols[0]) : null
 
   return (
     <div className="page">
@@ -111,16 +137,38 @@ export function Dashboard({ user, onLogout }: Props) {
         </div>
       </header>
       {route.page === 'portfolio' ? (
-        <PortfolioView portfolio={portfolio} trades={trades} prices={latestPrices} onLogout={onLogout} />
+        <PortfolioView
+          portfolio={portfolio}
+          trades={trades}
+          tradeSideFilter={tradeSideFilter}
+          onTradeSideFilterChange={setTradeSideFilter}
+          hasMoreTrades={hasMoreTrades}
+          loadingMoreTrades={loadingMoreTrades}
+          onLoadMoreTrades={loadMoreTrades}
+          prices={latestPrices}
+          onLogout={onLogout}
+        />
       ) : selectedSymbol && series[selectedSymbol] ? (
         <MarketView
           key={selectedSymbol}
           symbol={selectedSymbol}
           livePoints={series[selectedSymbol]}
           portfolio={portfolio}
-          trades={trades.filter((trade) => trade.symbol === selectedSymbol)}
-          orders={orders.filter((order) => order.symbol === selectedSymbol)}
-          alerts={alerts.filter((alert) => alert.symbol === selectedSymbol)}
+          trades={marketTrades}
+          orders={orders}
+          openOrders={openOrders}
+          alerts={alerts}
+          activeAlerts={activeAlerts}
+          orderStatusFilter={orderStatusFilter}
+          onOrderStatusFilterChange={setOrderStatusFilter}
+          alertStatusFilter={alertStatusFilter}
+          onAlertStatusFilterChange={setAlertStatusFilter}
+          hasMoreOrders={hasMoreOrders}
+          loadingMoreOrders={loadingMoreOrders}
+          onLoadMoreOrders={loadMoreOrders}
+          hasMoreAlerts={hasMoreAlerts}
+          loadingMoreAlerts={loadingMoreAlerts}
+          onLoadMoreAlerts={loadMoreAlerts}
           browserNotifications={browserNotifications}
           onToggleBrowserNotifications={toggleBrowserNotifications}
           onTraded={reloadAll}
