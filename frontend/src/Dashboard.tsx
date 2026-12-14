@@ -118,6 +118,7 @@ export function Dashboard({ user, onLogout }: Props) {
           symbol={selectedSymbol}
           livePoints={series[selectedSymbol]}
           portfolio={portfolio}
+          trades={trades.filter((trade) => trade.symbol === selectedSymbol)}
           orders={orders.filter((order) => order.symbol === selectedSymbol)}
           alerts={alerts.filter((alert) => alert.symbol === selectedSymbol)}
           browserNotifications={browserNotifications}

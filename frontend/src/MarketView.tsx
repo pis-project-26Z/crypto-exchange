@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import type { PriceAlert } from './api/alerts'
 import type { ConditionalOrder } from './api/orders'
-import type { Portfolio } from './api/portfolio'
+import type { Portfolio, Trade } from './api/portfolio'
 import type { HistoryRange } from './api/prices'
 import { OrdersAndAlertsPanel } from './orders/OrdersAndAlertsPanel'
 import { Change } from './portfolio/Change'
 import { TradeForm } from './portfolio/TradeForm'
 import { valuePortfolio } from './portfolio/valuation'
-import { baseAsset, displayName, formatPrice, formatShortDateTime, formatTime } from './prices/format'
-import { chartPoints, RANGES } from './prices/history'
+import { CandlestickChart } from './prices/CandlestickChart'
+import { baseAsset, displayName, formatPrice, formatShortDateTime, formatTime, formatVolume } from './prices/format'
+import { chartCandles, chartPoints, RANGES, rangeStats } from './prices/history'
 import { LineChart, type PriceLevel } from './prices/LineChart'
 import { TickerNumber } from './prices/TickerNumber'
 import { useHistory } from './prices/useHistory'
@@ -18,12 +19,15 @@ type Props = {
   symbol: string
   livePoints: PricePoint[]
   portfolio: Portfolio | null
+  trades?: Trade[]
   orders?: ConditionalOrder[]
   alerts?: PriceAlert[]
   browserNotifications?: boolean
   onToggleBrowserNotifications?: () => void
   onTraded: () => void
 }
+
+type ChartType = 'line' | 'candles'
 
 const RANGE_WORDS: Record<HistoryRange, string> = {
   HOUR: 'in the last hour',
@@ -63,6 +67,7 @@ export function MarketView({
   symbol,
   livePoints,
   portfolio,
+  trades = [],
   orders = [],
   alerts = [],
   browserNotifications = false,
@@ -70,8 +75,11 @@ export function MarketView({
   onTraded,
 }: Props) {
   const [range, setRange] = useState<HistoryRange>('HOUR')
+  const [chartType, setChartType] = useState<ChartType>('line')
   const candles = useHistory(symbol, range)
   const points = chartPoints(candles, livePoints, range)
+  const plottedCandles = chartCandles(candles, livePoints, range)
+  const stats = rangeStats(candles, livePoints, range)
   const base = baseAsset(symbol)
   const name = displayName(symbol).replace(` (${base})`, '')
   const latest = livePoints.at(-1)?.price
@@ -85,6 +93,8 @@ export function MarketView({
   const availableQuantity = position
     ? Math.max(0, position.holding.quantity - (position.holding.reservedQuantity ?? 0))
     : 0
+  const averageBuyPrice = position?.holding.averagePrice
+  const formatX = range === 'HOUR' ? formatTime : formatShortDateTime
 
   const priceLevels: PriceLevel[] = [
     ...orders
@@ -116,26 +126,72 @@ export function MarketView({
                   <span className="muted">{RANGE_WORDS[range]}</span>
                 </p>
               )}
+              {stats && (
+                <dl className="market-stats" aria-label="Range statistics">
+                  <div>
+                    <dt>High</dt>
+                    <dd>{formatPrice(stats.high)}</dd>
+                  </div>
+                  <div>
+                    <dt>Low</dt>
+                    <dd>{formatPrice(stats.low)}</dd>
+                  </div>
+                  {stats.volume > 0 && (
+                    <div>
+                      <dt>Volume</dt>
+                      <dd>
+                        {formatVolume(stats.volume)} {base}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
             </div>
-            <div className="segmented" role="group" aria-label="Chart range">
-              {RANGES.map((option) => (
-                <button
-                  key={option.range}
-                  type="button"
-                  aria-pressed={range === option.range}
-                  onClick={() => setRange(option.range)}
-                >
-                  {option.label}
+            <div className="chart-controls">
+              <div className="segmented" role="group" aria-label="Chart type">
+                <button type="button" aria-pressed={chartType === 'line'} onClick={() => setChartType('line')}>
+                  Line
                 </button>
-              ))}
+                <button type="button" aria-pressed={chartType === 'candles'} onClick={() => setChartType('candles')}>
+                  Candles
+                </button>
+              </div>
+              <div className="segmented" role="group" aria-label="Chart range">
+                {RANGES.map((option) => (
+                  <button
+                    key={option.range}
+                    type="button"
+                    aria-pressed={range === option.range}
+                    onClick={() => setRange(option.range)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <LineChart
-            points={points}
-            label={displayName(symbol)}
-            formatX={range === 'HOUR' ? formatTime : formatShortDateTime}
-            priceLevels={priceLevels}
-          />
+          {chartType === 'candles' ? (
+            <CandlestickChart
+              candles={plottedCandles}
+              label={displayName(symbol)}
+              unit={base}
+              formatX={formatX}
+              averageBuyPrice={averageBuyPrice}
+              trades={trades}
+              priceLevels={priceLevels}
+            />
+          ) : (
+            <LineChart
+              points={points}
+              candles={plottedCandles}
+              label={displayName(symbol)}
+              unit={base}
+              formatX={formatX}
+              averageBuyPrice={averageBuyPrice}
+              trades={trades}
+              priceLevels={priceLevels}
+            />
+          )}
         </section>
         <OrdersAndAlertsPanel
           symbol={symbol}
@@ -153,7 +209,7 @@ export function MarketView({
           price={latest}
           availableCash={portfolio?.cash}
           availableQuantity={availableQuantity}
-          averageBuyPrice={position?.holding.averagePrice}
+          averageBuyPrice={averageBuyPrice}
           onTraded={onTraded}
         />
         {portfolio && (
