@@ -1,20 +1,38 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>pis-project-26Z/crypto-exchange-infra//renovate/default"],
+  "extends": [
+    "github>pis-project-26Z/crypto-exchange-infra//renovate/default"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**"
+  ],
   "packageRules": [
     {
-      "matchFileNames": ["frontend/**"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchFileNames": [
+        "frontend/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "frontend minor and patch"
     },
     {
-      "matchFileNames": ["backend/**", "api/**"],
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchFileNames": [
+        "backend/**",
+        "api/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "backend minor and patch"
     },
     {
       "description": "Tests and the servers run the same PostgreSQL major",
-      "matchDepNames": ["postgres"],
+      "matchDepNames": [
+        "postgres"
+      ],
       "groupName": "postgres"
     }
   ],
@@ -22,8 +40,12 @@
     {
       "customType": "regex",
       "description": "PostgreSQL image of the integration tests",
-      "managerFilePatterns": ["/^backend/src/test/.+\\.java$/"],
-      "matchStrings": ["PostgreSQLContainer\\(\"(?<depName>postgres):(?<currentValue>[^\"]+)\"\\)"],
+      "managerFilePatterns": [
+        "/^backend/src/test/.+\\.java$/"
+      ],
+      "matchStrings": [
+        "PostgreSQLContainer\\(\"(?<depName>postgres):(?<currentValue>[^\"]+)\"\\)"
+      ],
       "datasourceTemplate": "docker"
     }
   ]
