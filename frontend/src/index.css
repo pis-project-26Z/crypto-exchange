@@ -14,6 +14,7 @@
   --on-marker: #14233b;
   --up: #0e7c55;
   --down: #c8372d;
+  --avg: #a66c00;
   --cash: #b3bfd0;
   --series-1: #257de0;
   --series-2: #f47230;
@@ -52,6 +53,7 @@
     --on-marker: #14233b;
     --up: #3cc48e;
     --down: #ff7a6e;
+    --avg: #f2cf3d;
     --cash: #50668c;
     --series-1: #338ced;
     --series-2: #e76624;
@@ -311,6 +313,35 @@ button:disabled {
   font-weight: 600;
 }
 
+.market-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.market-stats div {
+  display: flex;
+  gap: 6px;
+}
+
+.market-stats dt {
+  color: var(--ink-soft);
+}
+
+.market-stats dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 /* Rolling digits: each digit is a strip 0–9 that slides to its value */
 .ticker {
   /* Just taller than the digits, so the neighbouring digits on the strip do not peek in */
@@ -394,6 +425,143 @@ button:disabled {
   stroke-width: 2;
 }
 
+.chart .candle.up .wick {
+  stroke: var(--up);
+  stroke-width: 1.5;
+}
+
+.chart .candle.up .body {
+  fill: var(--up);
+}
+
+.chart .candle.down .wick {
+  stroke: var(--down);
+  stroke-width: 1.5;
+}
+
+.chart .candle.down .body {
+  fill: var(--down);
+}
+
+.chart .candle.active .body {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.chart .avg-line line {
+  stroke: var(--avg);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.chart .avg-label {
+  fill: var(--avg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chart .volume-divider {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.chart .volume-title {
+  fill: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chart .volume-hover-value {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.chart .volume-bar.up {
+  fill: var(--up);
+  opacity: 0.32;
+}
+
+.chart .volume-bar.down {
+  fill: var(--down);
+  opacity: 0.32;
+}
+
+.chart .volume-bar.active {
+  opacity: 0.72;
+}
+
+.chart .trade-marker {
+  cursor: pointer;
+}
+
+.chart .trade-hit {
+  fill: transparent;
+}
+
+.chart .trade-halo {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0.45;
+}
+
+.chart .trade-shape {
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.chart .trade-marker.buy .trade-shape {
+  fill: var(--up);
+}
+
+.chart .trade-marker.sell .trade-shape {
+  fill: var(--down);
+}
+
+.chart .trade-marker.mixed .trade-shape {
+  fill: var(--pen);
+}
+
+.chart .trade-count {
+  fill: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.trade-tooltip {
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+.trade-tooltip-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.trade-tooltip-row + .trade-tooltip-row {
+  padding-top: 5px;
+  border-top: 1px solid var(--rule);
+}
+
+.trade-tooltip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trade-tooltip-head strong {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.trade-tooltip-profit {
+  font-size: 11px;
+}
+
 .tooltip {
   position: absolute;
   top: 0;
@@ -411,6 +579,39 @@ button:disabled {
 
 .tooltip strong {
   font-size: 14px;
+}
+
+.ohlc-tooltip {
+  padding: 6px 10px;
+  gap: 4px;
+}
+
+.ohlc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.ohlc-grid div {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+}
+
+.ohlc-grid .ohlc-vol {
+  grid-column: 1 / -1;
+  padding-top: 2px;
+  border-top: 1px solid var(--rule);
+}
+
+.ohlc-grid dt {
+  color: var(--ink-soft);
+}
+
+.ohlc-grid dd {
+  margin: 0;
+  font-weight: 600;
 }
 
 .empty {
